@@ -1,0 +1,5 @@
+VCD info: dumpfile tb_wifi_golden.vcd opened for output.
+PASS WiFi golden, tung mau: 400/400 vector khop
+     Du doan dung nhan that: 392/400
+PASS WiFi golden, lien tiep: 400/400 vector khop trong 402 chu ky
+5_testbench/tb_wifi_golden.sv:67: $finish called at 16130000 (1ps)

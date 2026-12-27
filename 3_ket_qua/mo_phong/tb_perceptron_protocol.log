@@ -1,0 +1,3 @@
+VCD info: dumpfile tb_perceptron_protocol.vcd opened for output.
+PASS protocol: 407 checked cycles, 300 verified outputs
+5_testbench/tb_perceptron_protocol.sv:125: $finish called at 4070000 (1ps)

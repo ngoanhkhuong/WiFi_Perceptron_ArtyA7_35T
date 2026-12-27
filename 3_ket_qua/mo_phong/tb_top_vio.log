@@ -1,0 +1,8 @@
+VCD info: dumpfile tb_top_vio.vcd opened for output.
+  X1=   74 X2=   13 -> score= -41576 pred=0 done=1
+  X1= -220 X2= -243 -> score=  41932 pred=1 done=1
+  X1= -109 X2=  -50 -> score=     -2 pred=0 done=1
+  X1= -138 X2=    1 -> score=      0 pred=0 done=1
+  X1= -113 X2=  -43 -> score=      2 pred=1 done=1
+PASS WiFi wrapper VIO: 5 phep thu, START/DONE va RST
+5_testbench/tb_top_vio.sv:53: $finish called at 510000 (1ps)

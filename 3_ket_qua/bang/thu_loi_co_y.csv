@@ -1,0 +1,9 @@
+﻿loi,tb_wifi_golden,tb_perceptron_protocol,tb_top_vio
+(RTL gốc),Đạt,Đạt,Đạt
+So sánh S >= 0 thay vì S > 0,Đạt,Phát hiện,Phát hiện
+Không mở rộng dấu cho bias,Phát hiện,Phát hiện,Phát hiện
+Không mở rộng dấu cho tích P1,Phát hiện,Phát hiện,Phát hiện
+Bias không dịch trái 8 bit,Phát hiện,Phát hiện,Phát hiện
+Bias lệch một tầng pipeline,Đạt,Phát hiện,Đạt
+Nhân nhầm trọng số W1 cho X2,Phát hiện,Phát hiện,Phát hiện
+"START theo mức, không bắt cạnh",Đạt,Đạt,Phát hiện
