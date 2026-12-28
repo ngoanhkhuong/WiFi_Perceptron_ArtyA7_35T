@@ -142,7 +142,7 @@ $\hat y$ & 0 & 1\\\bottomrule
 \end{tabular}\end{table}
 
 \section{Mô phỏng RTL}
-Có ba testbench, lần lượt kiểm tra phần số học, thời gian của pipeline và khối điều khiển qua VIO. Cả ba được chạy trên Icarus Verilog 12 và trên Vivado XSim, đều đạt. Các hình dạng sóng không ghi XSim được vẽ lại từ tệp VCD của Icarus Verilog.
+Có ba testbench, lần lượt kiểm tra phần số học, thời gian của pipeline và khối điều khiển qua VIO. Cả ba được chạy trên Icarus Verilog 12 và trên Vivado XSim, đều đạt. Các hình dạng sóng trong mục này là ảnh chụp trực tiếp từ Vivado XSim, được cắt vùng hiển thị tín hiệu và trục thời gian.
 \begin{table}[H]\centering
 \caption{Tổng hợp kết quả mô phỏng}\label{tab:mophong}
 \begin{tabularx}{\textwidth}{l X c c}\toprule
@@ -156,22 +156,22 @@ Wrapper & Năm phép thử VIO, START/DONE, RST & Đạt & Đạt\\\bottomrule
 \subsection{Golden Testbench: số học trên toàn bộ tập Test}
 Testbench \code{tb\_wifi\_golden.sv} đọc 400 vector sinh từ Python, gồm đầu vào, trọng số, score, pred tham chiếu và nhãn thật. Ở lượt thứ nhất, mỗi mẫu được nạp cách nhau hai chu kỳ nghỉ. RTL khớp cả 400 vector, và so với nhãn thật dự đoán đúng 392/400 mẫu, tức accuracy của RTL trong mô phỏng cũng là 98,00\%. Hình~\ref{fig:wgolden} là một đoạn của lượt này, trong đó hai mẫu có score 5734 và 22394 được dự đoán là Phòng 1.
 \begin{figure}[H]\centering\includegraphics[width=\textwidth]{song_golden}
-\caption{Golden Testbench, lượt nạp từng mẫu (mẫu thứ 8 đến 14).}\label{fig:wgolden}\end{figure}
+\caption{Golden Testbench trên Vivado XSim, lượt nạp từng mẫu (0--465 ns).}\label{fig:wgolden}\end{figure}
 Hình~\ref{fig:wdotre} phóng to mẫu đầu tiên cùng các thanh ghi nội bộ. START được nhận tại cạnh $N$, hai tích xuất hiện sau cạnh $N+1$, score và valid xuất hiện sau cạnh $N+2$, đúng với Bảng~\ref{tab:pipeline}.
 \begin{figure}[H]\centering\includegraphics[width=\textwidth]{song_do_tre}
-\caption{Một mẫu đi qua ba tầng pipeline: $-220\cdot(-190)=41800$, $354\cdot(-108)=-38232$, $S=41800-38232-26112=-22544$.}\label{fig:wdotre}\end{figure}
+\caption{Vivado XSim: một mẫu đi qua ba tầng pipeline: $-220\cdot(-190)=41800$, $354\cdot(-108)=-38232$, $S=41800-38232-26112=-22544$.}\label{fig:wdotre}\end{figure}
 Ở lượt thứ hai, \code{start} giữ mức 1 và mỗi chu kỳ có một mẫu mới (Hình~\ref{fig:wlientiep}). 400 mẫu được xử lý trong 402 chu kỳ, gồm 400 chu kỳ nạp và 2 chu kỳ trễ. Như vậy trong mô phỏng lõi đạt thông lượng một mẫu mỗi chu kỳ.
 \begin{figure}[H]\centering\includegraphics[width=\textwidth]{song_lien_tiep}
-\caption{Golden Testbench, lượt nạp liên tiếp: \code{valid} giữ mức 1 và mỗi chu kỳ có một score mới.}\label{fig:wlientiep}\end{figure}
+\caption{Golden Testbench trên Vivado XSim, lượt nạp liên tiếp: \code{valid} giữ mức 1 và mỗi chu kỳ có một score mới.}\label{fig:wlientiep}\end{figure}
 \begin{figure}[H]\centering\includegraphics[width=.97\textwidth]{xsim_golden_song}
 \caption{Golden Testbench trên Vivado XSim: waveform.}\label{fig:xgolden}\end{figure}
 \begin{figure}[H]\centering\includegraphics[width=.74\textwidth]{xsim_golden_tcl}
 \caption{Golden Testbench trên Vivado XSim: Tcl Console.}\label{fig:xgoldentcl}\end{figure}
 
 \subsection{Protocol Testbench: luồng thời gian}
-Testbench \code{tb\_perceptron\_protocol.sv} thay đổi cả đầu vào lẫn trọng số ở mỗi chu kỳ, chèn khoảng nghỉ, reset khi pipeline đang có dữ liệu và thử các giá trị cực trị $-32768$, $32767$. Testbench có một mô hình tham chiếu riêng và so sánh với RTL ở từng chu kỳ. Hình~\ref{fig:wreset} cho thấy khi \code{rst=1}, các mẫu đang nằm trong pipeline bị hủy và không tạo \code{valid} về sau.
+Testbench \code{tb\_perceptron\_protocol.sv} thay đổi cả đầu vào lẫn trọng số ở mỗi chu kỳ, chèn khoảng nghỉ, reset khi pipeline đang có dữ liệu và thử các giá trị cực trị $-32768$, $32767$. Testbench có một mô hình tham chiếu riêng và so sánh với RTL ở từng chu kỳ. Hình~\ref{fig:wreset} cho thấy khi \code{rst} lên mức 1 tại 350 ns, cạnh lên của clock tại 355 ns xóa các cờ pipeline, \code{valid}, score và pred; các mẫu đang xử lý bị hủy.
 \begin{figure}[H]\centering\includegraphics[width=\textwidth]{song_reset}
-\caption{Reset khi pipeline đang có dữ liệu.}\label{fig:wreset}\end{figure}
+\caption{Protocol Testbench trên Vivado XSim: reset khi pipeline đang có dữ liệu.}\label{fig:wreset}\end{figure}
 Kết quả trên Vivado XSim được thể hiện ở Hình~\ref{fig:wproto} và Hình~\ref{fig:tproto}: 407 chu kỳ được kiểm tra, 300 đầu ra khớp.
 \begin{figure}[H]\centering\includegraphics[width=\textwidth]{wave_protocol}
 \caption{Protocol Testbench trên Vivado XSim; \code{v0}, \code{v1}, \code{sc0}, \code{sc1} thuộc mô hình tham chiếu.}\label{fig:wproto}\end{figure}
@@ -181,7 +181,7 @@ Kết quả trên Vivado XSim được thể hiện ở Hình~\ref{fig:wproto} v
 \subsection{Wrapper Testbench: START, DONE và RST}
 Testbench \code{tb\_top\_vio.sv} thay IP VIO bằng một mô hình giả lập và chạy đúng năm phép thử sẽ thực hiện trên board. Hình~\ref{fig:wwrap} cho thấy START giữ mức 1 trong 6 chu kỳ nhưng chỉ tạo một xung \code{start\_pulse} và một \code{valid}; DONE được giữ đến lần START kế tiếp.
 \begin{figure}[H]\centering\includegraphics[width=\textwidth]{song_wrapper}
-\caption{Wrapper Testbench với hai phép thử đầu: phòng khác ($-41576$) và Phòng 1 (41932).}\label{fig:wwrap}\end{figure}
+\caption{Wrapper Testbench trên Vivado XSim với hai phép thử đầu: phòng khác ($-41576$) và Phòng 1 (41932).}\label{fig:wwrap}\end{figure}
 \begin{figure}[H]\centering\includegraphics[width=.6\textwidth]{xsim_wrapper_tcl}
 \caption{Wrapper Testbench trên Vivado XSim: Tcl Console.}\label{fig:xwrap}\end{figure}
 
