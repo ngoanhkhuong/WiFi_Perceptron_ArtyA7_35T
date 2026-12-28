@@ -1,0 +1,17 @@
+| Tool Version : Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
+| Date         : Fri Dec 25 16:53:42 2026
+| Design       : top_vio
+| Device       : xc7a35ticsg324-1L
+| Design State : Routed
+
+|          Site Type         | Used | Fixed | Prohibited | Available | Util% |
+| Slice LUTs                 |  766 |     0 |          0 |     20800 |  3.68 |
+|   LUT as Logic             |  742 |     0 |          0 |     20800 |  3.57 |
+|   LUT as Memory            |   24 |     0 |          0 |      9600 |  0.25 |
+| Slice Registers            | 1443 |     0 |          0 |     41600 |  3.47 |
+
+| Slice                                      |  375 |     0 |          0 |      8150 |  4.60 |
+| Block RAM Tile |    0 |     0 |          0 |        50 |  0.00 |
+| DSPs           |    2 |     0 |          0 |        90 |  2.22 |
+| Bonded IOB                  |    1 |     1 |          0 |       210 |  0.48 |
+| BUFGCTRL   |    2 |     0 |          0 |        32 |  6.25 |

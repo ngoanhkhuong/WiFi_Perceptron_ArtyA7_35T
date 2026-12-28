@@ -1,0 +1,85 @@
+% Gói lệnh, phông chữ, đầu/cuối trang.
+\usepackage[top=2.5cm,bottom=2.5cm,left=3cm,right=2.3cm,headheight=32pt,includehead=false]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{fontspec}
+\IfFontExistsTF{Tinos}{\setmainfont{Tinos}}{%
+  \IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{Liberation Serif}}}
+% Phông mã nguồn phải có đủ dấu tiếng Việt (DejaVu Sans Mono thiếu một số ký tự)
+\IfFontExistsTF{Cousine}{\setmonofont[Scale=0.87]{Cousine}}{%
+  \IfFontExistsTF{Liberation Mono}{\setmonofont[Scale=0.87]{Liberation Mono}}{\setmonofont[Scale=0.87]{Courier New}}}
+\usepackage{graphicx,array,booktabs,tabularx,xcolor,float}
+\usepackage{caption,subcaption}
+\usepackage{fvextra}
+\usepackage{listings,enumitem,fancyhdr,titlesec,indentfirst,etoolbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{url}
+\usepackage[unicode,hidelinks]{hyperref}
+\hypersetup{pdftitle={Perceptron / NN 1 lớp phân loại tuyến tính (fixed-point)},
+  pdfauthor={Ngô Anh Khương},pdfsubject={Thực tập cơ sở 2 - Arty A7-35T}}
+
+\graphicspath{{hinh/}}
+\linespread{1.2}
+\setlength{\parindent}{1cm}
+\emergencystretch=3em
+\setlist{itemsep=2pt,topsep=4pt,parsep=0pt}
+\AtBeginDocument{\setlength{\jot}{7pt}}
+\renewcommand{\arraystretch}{1.0}
+\setcounter{secnumdepth}{3}\setcounter{tocdepth}{3}
+
+% ---- Tên tiếng Việt ----
+\renewcommand{\contentsname}{MỤC LỤC}
+\renewcommand{\listfigurename}{DANH MỤC HÌNH}
+\renewcommand{\listtablename}{DANH MỤC BẢNG}
+\renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\chaptername}{CHƯƠNG}
+\renewcommand{\appendixname}{PHỤ LỤC}
+\renewcommand{\lstlistingname}{Listing}
+\captionsetup{font=small,labelfont=bf,labelsep=colon}
+
+% ---- Tiêu đề ----
+\titleformat{\chapter}[display]{\bfseries\large}{\chaptertitlename\ \thechapter}{8pt}{\Large}
+\titleformat{name=\chapter,numberless}[block]{\bfseries\Large\centering}{}{0pt}{}
+\titlespacing*{\chapter}{0pt}{0pt}{16pt}
+\titleformat{\section}{\bfseries\large}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\bfseries\normalsize}{\thesubsection}{0.8em}{}
+
+% ---- Đầu/cuối trang theo mẫu của học phần ----
+\newcommand{\daucuoi}{\fancyhf{}%
+  \fancyhead[L]{\small Báo cáo Thực tập cơ sở 2}%
+  \fancyhead[R]{\small\begin{tabular}[b]{@{}r@{}}Học viện Kỹ thuật Mật mã\\Thực tập cơ sở 2\end{tabular}}%
+  \fancyfoot[L]{\small Ngô Anh Khương -- DT070128}\fancyfoot[R]{\small Trang \thepage}%
+  \renewcommand{\headrulewidth}{0.4pt}}
+\pagestyle{fancy}\daucuoi
+\fancypagestyle{plain}{\daucuoi}
+
+% ---- Đánh số mục bằng chữ số La Mã theo yêu cầu; hình, bảng, công thức giữ số thường ----
+\renewcommand{\thechapter}{\Roman{chapter}}
+\renewcommand{\thefigure}{\arabic{chapter}.\arabic{figure}}
+\renewcommand{\thetable}{\arabic{chapter}.\arabic{table}}
+\renewcommand{\theequation}{\arabic{chapter}.\arabic{equation}}
+\AtBeginDocument{\renewcommand{\thelstlisting}{\arabic{chapter}.\arabic{lstlisting}}}
+\makeatletter
+\patchcmd{\l@chapter}{\setlength\@tempdima{1.5em}}{\setlength\@tempdima{2.2em}}{}{}
+\renewcommand*\l@section{\@dottedtocline{1}{2.2em}{3.1em}}
+\renewcommand*\l@subsection{\@dottedtocline{2}{5.3em}{3.7em}}
+\makeatother
+
+% ---- Thuật toán ----
+\usepackage{algorithm,algpseudocode}
+\floatname{algorithm}{Thuật toán}
+\algrenewcommand\algorithmicrequire{\textbf{Đầu vào:}}
+\algrenewcommand\algorithmicensure{\textbf{Đầu ra:}}
+
+\lstset{basicstyle=\ttfamily\footnotesize,frame=single,rulecolor=\color{black!30},
+  breaklines=true,columns=fullflexible,keepspaces=true,captionpos=t,
+  keywordstyle=\bfseries,commentstyle=\itshape}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\sint}{S_{\mathrm{int}}}
+\newcommand{\rint}{\operatorname{rint}}
+
+\tikzset{khoi/.style={draw,rounded corners=3pt,align=center,inner sep=5pt,font=\small},
+  mui/.style={-{Latex[length=2mm]}}}

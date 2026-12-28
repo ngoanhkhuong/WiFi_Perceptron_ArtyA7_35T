@@ -1,0 +1,33 @@
+% ===== PHỤ LỤC =====
+\fvset{breaklines,breakanywhere,fontsize=\scriptsize,frame=single,rulecolor=\color{black!30},numbers=left,numbersep=4pt,tabsize=4}
+\newcommand{\inma}[2][]{{\linespread{1}\selectfont\VerbatimInput[#1]{code/#2}}}
+\chapter{MÃ NGUỒN CHÍNH}\label{ch:phuluc}
+Phụ lục trích các phần chính của mã nguồn. Số dòng ghi theo tệp gốc.
+\section{Huấn luyện và chọn epoch (trích \code{chung.py})}
+\inma[firstline=67,lastline=83,firstnumber=67]{chung.py}
+\section{Lượng tử hóa Q8.8 và tính score (trích \code{chung.py})}
+\inma[firstline=38,lastline=55,firstnumber=38]{chung.py}
+\section{Lõi \code{perceptron\_core.v}}
+\inma{perceptron_core.v}
+\section{Wrapper \code{top\_vio.v}}
+\inma{top_vio.v}
+\section{Ràng buộc \code{arty\_a7\_35t.xdc}}
+\inma{arty_a7_35t.xdc}
+\section{Golden Testbench \code{tb\_wifi\_golden.sv}}
+\inma[baselinestretch=0.94]{tb_wifi_golden.sv}
+\section{Wrapper Testbench \code{tb\_top\_vio.sv}}
+\inma[baselinestretch=0.94]{tb_top_vio.sv}
+
+\chapter{TRÍCH BÁO CÁO VIVADO SAU IMPLEMENTATION}\label{ch:vivado}
+Các báo cáo được xuất từ thiết kế \code{top\_vio} sau định tuyến; phần trích chỉ giữ các dòng tổng hợp chính.
+\newcommand{\inbc}[1]{{\linespread{1}\selectfont\VerbatimInput[numbers=none]{bao_cao_vivado/#1}}}
+\section{Tài nguyên (\code{report\_utilization})}
+\inbc{trich_utilization.txt}
+\section{Timing (\code{report\_timing\_summary})}
+\inbc{trich_timing.txt}
+\section{Bus skew (\code{report\_bus\_skew})}
+\inbc{trich_bus_skew.txt}
+\section{DRC (\code{report\_drc})}
+\inbc{trich_drc.txt}
+\section{Methodology (\code{report\_methodology})}
+\inbc{trich_methodology.txt}

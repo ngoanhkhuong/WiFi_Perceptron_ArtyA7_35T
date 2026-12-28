@@ -1,0 +1,26 @@
+% !TeX program = xelatex
+% Biên dịch: Overleaf > Menu > Compiler > XeLaTeX, Main document = main.tex.
+% Trên máy: xelatex main, bibtex main, xelatex main, xelatex main.
+\documentclass[12pt,a4paper,oneside]{report}
+\input{cau_hinh}
+\begin{document}
+\input{noi_dung/bia}
+
+\pagenumbering{roman}
+\input{noi_dung/phan_dau}            % lời cam đoan, lời cảm ơn, tóm tắt
+\input{noi_dung/muc_luc}             % mục lục, danh mục hình, bảng, từ viết tắt
+
+\clearpage
+\pagenumbering{arabic}
+\input{noi_dung/chuong1_gioi_thieu}
+\input{noi_dung/chuong2_co_so_ly_thuyet}
+\input{noi_dung/chuong3_du_lieu_huan_luyen}
+\input{noi_dung/chuong4_thiet_ke_fpga}
+\input{noi_dung/chuong5_ket_luan}
+
+\input{ref/ref}                      % tài liệu tham khảo, lấy từ ref/ref.bib
+
+\appendix
+\renewcommand{\thechapter}{\Alph{chapter}}
+\input{noi_dung/phu_luc}
+\end{document}

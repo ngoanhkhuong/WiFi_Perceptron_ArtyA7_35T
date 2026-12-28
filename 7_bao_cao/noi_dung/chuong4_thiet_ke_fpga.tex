@@ -1,0 +1,323 @@
+% ===== CHƯƠNG 4 =====
+\chapter{THIẾT KẾ VÀ KIỂM CHỨNG HỆ THỐNG FPGA}\label{ch:fpga}
+\section{Yêu cầu chức năng}
+FPGA nhận năm toán hạng signed 16 bit $X_1,X_2,W_1,W_2,B$, tính score theo \eqref{eq:sint} và xuất \code{pred} $\in\{0,1\}$. Để phục vụ kiểm chứng, hệ thống xuất thêm score nguyên 34 bit và các tín hiệu bắt đầu/kết thúc. Trọng số là đầu vào chứ không cố định trong mạch, nên khi huấn luyện lại hoặc đổi bài toán thì không phải tổng hợp lại phần cứng. Luồng dữ liệu được thể hiện ở Hình~\ref{fig:luong}.
+\begin{figure}[H]\centering
+\begin{tikzpicture}[khoi/.append style={minimum width=32mm,minimum height=17mm}]
+\node[khoi](a){Số đo RSSI\\WiFi 1, WiFi 5\\(dBm)};
+\node[khoi,right=14mm of a](b){Python/PC\\chuẩn hóa,\\lượng tử hóa Q8.8};
+\node[khoi,right=14mm of b](c){Vivado VIO\\qua JTAG\\X1, X2, W1, W2, bias};
+\node[khoi,below=12mm of a](d){Huấn luyện\\trọng số, bias};
+\node[khoi,below=12mm of c](e){Lõi Perceptron\\(FPGA)\\nhân, cộng, ngưỡng};
+\node[khoi,below=12mm of b](f){Kết quả VIO\\score (34 bit),\\pred (1 bit)};
+\draw[mui](a)--(b);\draw[mui](b)--(c);\draw[mui](c)--(e);\draw[mui](e)--(f);
+\draw[mui](d.north east)--(b.south west);
+\end{tikzpicture}
+\caption{Luồng dữ liệu giữa PC, VIO và lõi Perceptron.}\label{fig:luong}\end{figure}
+
+\section{Nền tảng Arty A7-35T}
+Thiết bị là Digilent Arty A7-35T với FPGA Artix-7 \code{xc7a35ticsg324-1L} và clock hệ thống 100 MHz tại chân E3 \cite{arty}. Phiếu đăng ký đề tài ghi A7-100T, sau đó giảng viên hướng dẫn đồng ý cho chuyển sang A7-35T. Lõi chỉ dùng 2 trong 90 khối DSP nên A7-35T đủ tài nguyên. Các thành phần triển khai được liệt kê ở Bảng~\ref{tab:thanhphan}.
+\begin{table}[H]\centering
+\caption{Các thành phần triển khai phần cứng}\label{tab:thanhphan}
+\begin{tabular}{ll}\toprule
+Hạng mục & Thiết lập\\\midrule
+Board / FPGA & Digilent Arty A7-35T / \code{xc7a35ticsg324-1L}\\
+Clock & 100 MHz, chân E3, chu kỳ 10 ns\\
+Mô tả phần cứng & Verilog; testbench SystemVerilog\\
+Mô phỏng & Icarus Verilog 12, Vivado XSim\\
+Tổng hợp, định tuyến & AMD Vivado 2026.1 \cite{ug901,ug904}\\
+Giao tiếp thử nghiệm & JTAG + IP VIO\\
+Lõi xử lý / wrapper & \code{perceptron\_core.v} / \code{top\_vio.v}\\\bottomrule
+\end{tabular}\end{table}
+\begin{figure}[H]\centering\includegraphics[width=.66\textwidth]{board.jpg}
+\caption{Board Digilent Arty A7-35T dùng trong đề tài, kết nối cáp USB-JTAG.}\label{fig:board}\end{figure}
+
+\section{Kiến trúc lõi Perceptron}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[khoi/.append style={minimum height=12mm}]
+\node[khoi](py){$X_1,X_2$\\16 bit, Q8.8};
+\node[khoi,below=8mm of py](ck){$W_1,W_2,B$\\16 bit, Q8.8};
+\node[khoi,fill=black!5](v)at($(py)!0.5!(ck)+(32mm,0)$){Thanh ghi\\đầu vào\\$5\times16$ bit};
+\node[khoi](p1)at($(v)+(33mm,11mm)$){$P_1=X_1W_1$\\32 bit signed};
+\node[khoi](p2)at($(v)+(33mm,-11mm)$){$P_2=X_2W_2$\\32 bit signed};
+\node[khoi](s)at($(v)+(74mm,0)$){$S=P_1+P_2+256B$\\34 bit signed\\Q18.16};
+\node[khoi,right=5mm of s](y){$S>0$\\$\hat y$};
+\draw[mui](py.east)--(v);\draw[mui](ck.east)--(v);\draw[mui](v)--(p1.west);\draw[mui](v)--(p2.west);
+\draw[mui](p1.east)--(s);\draw[mui](p2.east)--(s);\draw[mui](s)--(y);
+\end{tikzpicture}
+\caption[Kiến trúc xử lý Perceptron trên FPGA]{Đường dữ liệu fixed-point: tích signed 32 bit, score signed 34 bit và hàm ngưỡng $\sint>0$.}\label{fig:kientruc}\end{figure}
+Lõi \code{perceptron\_core.v} gồm ba tầng đồng bộ theo cạnh lên của clock (Hình~\ref{fig:pipeline}). Các thanh ghi dùng phép gán không chặn \code{<=} nên tại mỗi cạnh clock, mỗi tầng đọc giá trị mà tầng trước đã chốt ở chu kỳ trước (Bảng~\ref{tab:pipeline}).
+\begin{figure}[H]\centering
+\begin{tikzpicture}[khoi/.append style={minimum height=17mm,minimum width=38mm}]
+\node[khoi](a){\textbf{Tầng chốt} $N$\\$x_1,x_2,w_1,w_2,b$\\$v_0\leftarrow$ start};
+\node[khoi,right=10mm of a](b){\textbf{Tầng nhân} $N+1$\\$P_1=X_1W_1$\\$P_2=X_2W_2$};
+\node[khoi,right=10mm of b](c){\textbf{Tầng ra} $N+2$\\$S=P_1+P_2+256B$\\$\hat y=(S>0)$};
+\draw[mui](a)--(b);\draw[mui](b)--(c);
+\end{tikzpicture}
+\caption{Ba tầng pipeline của lõi Perceptron.}\label{fig:pipeline}\end{figure}
+\begin{table}[H]\centering
+\caption{Quan hệ thời gian giữa các thanh ghi pipeline}\label{tab:pipeline}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{29mm}>{\raggedright\arraybackslash}p{34mm}X}\toprule
+Cạnh clock & Thanh ghi mới nhận giá trị & Phép toán và ý nghĩa\\\midrule
+$N$ (chốt mẫu) & 5 từ 16 bit; cờ $v_0$ & Chốt năm đầu vào 16 bit, $v_0\leftarrow$ start.\\
+$N+1$ (tầng nhân) & Hai tích 32 bit; bias; $v_1$ & Tính hai tích signed từ dữ liệu chốt tại $N$: $p_{j,r}=x_{j,r}w_{j,r}$; chuyển tiếp bias và cờ $v_1\leftarrow v_0$.\\
+$N+2$ (tầng phân loại) & Score, pred, valid & Nếu $v_1=1$, cộng hai tích cùng $256b_{r1}$, chốt score/pred; valid $\leftarrow v_1$.\\\bottomrule
+\end{tabularx}\end{table}
+Từ cạnh nhận mẫu đến cạnh có kết quả hợp lệ là 2 chu kỳ clock, tức 20 ns ở 100 MHz (không tính thời gian truyền qua JTAG). Khi \code{start=1} liên tục, lõi nhận một mẫu mới mỗi chu kỳ, tương ứng thông lượng lý thuyết $100\times10^6$ mẫu/s. Tín hiệu \code{rst} là reset đồng bộ mức cao, xóa toàn bộ thanh ghi, cờ valid và đầu ra.
+
+\section{Cổng RTL và tầng quyết định}
+\begin{table}[H]\centering
+\caption{Giao diện lõi \code{perceptron\_core}}\label{tab:cong}
+\begin{tabular}{llll}\toprule
+Cổng & Hướng & Độ rộng & Chức năng\\\midrule
+\code{clk} & Input & 1 & Clock đồng bộ\\ \code{rst} & Input & 1 & Reset đồng bộ, mức cao\\
+\code{start} & Input & 1 & Đánh dấu mẫu đầu vào hợp lệ\\
+\code{x1}, \code{x2} & Input & 16+16 & Hai giá trị Q8.8 có dấu\\
+\code{w1}, \code{w2}, \code{bias} & Input & 16+16+16 & Trọng số, bias Q8.8\\
+\code{valid} & Output & 1 & Cho biết score/pred mới hợp lệ\\ \code{pred} & Output & 1 & Quyết định nhị phân 0/1\\
+\code{score} & Output & 34 & Tổng signed Q18.16\\\bottomrule
+\end{tabular}\end{table}
+\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[language=Verilog,caption={Tầng ra: chốt score, pred và valid},label=lst:pred]
+if (v1) begin
+    // Hold the last completed answer while no fresh sample is valid.
+    score <= score_next;
+    pred <= (score_next > 34'sd0);
+end
+valid <= v1;
+\end{lstlisting}
+\end{minipage}
+
+\section{Wrapper và giao tiếp VIO}
+Wrapper \code{top\_vio.v} nối lõi với IP VIO (Hình~\ref{fig:wrapper}). Các probe \code{probe\_out} đưa giá trị nhập từ Vivado vào mạch, các probe \code{probe\_in} đưa tín hiệu của mạch lên Vivado để quan sát \cite{ug908}. Wrapper còn có hai khối nhỏ. Khối thứ nhất bắt cạnh START: người dùng đổi START bằng tay nên tín hiệu giữ mức 1 trong hàng triệu chu kỳ, mạch chỉ tạo xung \code{start\_pulse} dài một chu kỳ khi START chuyển $0\to1$, nhờ vậy mỗi lần nhấn chỉ xử lý một mẫu. Khối thứ hai giữ cờ DONE. Do \code{valid} chỉ kéo dài 10 ns, VIO không kịp hiển thị, nên cờ \code{done} được đặt khi có \code{valid} và giữ đến giao dịch kế tiếp hoặc đến khi reset.
+\begin{figure}[H]\centering
+\begin{tikzpicture}[khoi/.append style={minimum height=10mm}]
+\node[khoi,minimum height=52mm,minimum width=22mm,fill=black!5](v){IP VIO\\\code{vio\_0}};
+\node[khoi,minimum height=30mm,minimum width=30mm](c)at(78mm,6mm){Lõi\\\code{perceptron\_core}};
+\node[khoi](e)at(38mm,-3mm){Bắt cạnh\\START};
+\node[khoi](d)at(78mm,-20mm){Giữ DONE};
+\draw[mui]($(v.east)+(0,16mm)$)--node[above,font=\scriptsize]{x1, x2, w1, w2, bias}($(c.west)+(0,10mm)$);
+\draw[mui]($(v.east)+(0,8mm)$)--node[above,font=\scriptsize]{rst}($(c.west)+(0,2mm)$);
+\draw[mui]($(v.east)+(0,-3mm)$)--node[above,font=\scriptsize]{start}(e.west);
+\draw[mui](e.east)--node[above,font=\scriptsize]{start\_pulse}($(c.west)+(0,-9mm)$);
+\draw[mui]($(c.south)+(6mm,0)$)--node[right,font=\scriptsize]{valid}($(d.north)+(6mm,0)$);
+\draw[mui](e.south)|-node[pos=.75,above,font=\scriptsize]{xóa}(d.west);
+\draw[mui](c.east)--++(8mm,0)|-($(v.south)+(-5mm,-12mm)$)--($(v.south)+(-5mm,0)$);
+\draw[mui](d.south)|-($(v.south)+(5mm,-5mm)$)--($(v.south)+(5mm,0)$);
+\node[above,font=\scriptsize]at(45mm,-31.5mm){done};
+\node[above,font=\scriptsize]at(45mm,-38.5mm){score, pred, valid};
+\end{tikzpicture}
+\caption{Cấu trúc wrapper \code{top\_vio}.}\label{fig:wrapper}\end{figure}
+\begin{table}[H]\centering
+\caption{Cấu hình 11 probe VIO}\label{tab:probe}
+\begin{tabular}{llrc}\toprule
+Tên probe & Tín hiệu & Số bit & Hướng\\\midrule
+\code{probe\_out0} & X1 & 16 & VIO $\to$ mạch\\ \code{probe\_out1} & X2 & 16 & VIO $\to$ mạch\\ \code{probe\_out2} & W1 & 16 & VIO $\to$ mạch\\
+\code{probe\_out3} & W2 & 16 & VIO $\to$ mạch\\ \code{probe\_out4} & Bias & 16 & VIO $\to$ mạch\\ \code{probe\_out5} & START & 1 & VIO $\to$ mạch\\
+\code{probe\_out6} & RST & 1 & VIO $\to$ mạch\\ \code{probe\_in0} & Pred & 1 & mạch $\to$ VIO\\ \code{probe\_in1} & Valid & 1 & mạch $\to$ VIO\\
+\code{probe\_in2} & Score & 34 & mạch $\to$ VIO\\ \code{probe\_in3} & Done & 1 & mạch $\to$ VIO\\\bottomrule
+\end{tabular}\end{table}
+
+\section{Phép tính tham chiếu cho hai mẫu Test}\label{sec:haimau}
+Hai mẫu Test, mỗi lớp một mẫu có score trung vị của lớp, được tính tay để đối chiếu với board. Với mẫu ở dòng 1429 (Phòng 3, WiFi 1 $=-49$ dBm, WiFi 5 $=-62$ dBm):
+\begin{align}
+z_1&=\frac{-49+52{,}265}{11{,}3062567}\approx0{,}2888,&X_1&=\rint(256z_1)=74,\\
+z_2&=\frac{-62+62{,}4608333}{9{,}0058388}\approx0{,}0512,&X_2&=\rint(256z_2)=13.
+\end{align}
+Với mẫu ở dòng 186 (Phòng 1, WiFi 1 $=-62$ dBm, WiFi 5 $=-71$ dBm):
+\begin{align}
+z_1&=\frac{-62+52{,}265}{11{,}3062567}\approx-0{,}8610,&X_1&=\rint(256z_1)=-220,\\
+z_2&=\frac{-71+62{,}4608333}{9{,}0058388}\approx-0{,}9482,&X_2&=\rint(256z_2)=-243.
+\end{align}
+\begin{table}[H]\centering
+\caption{Các thành phần của phép cộng cho hai mẫu Test}\label{tab:tinhtay}
+\begin{tabular}{lrr}\toprule
+Thành phần & Phòng khác (dòng 1429) & Phòng 1 (dòng 186)\\\midrule
+$P_1=X_1W_1$ & $74\cdot(-190)=-14060$ & $(-220)(-190)=41800$\\
+$P_2=X_2W_2$ & $13\cdot(-108)=-1404$ & $(-243)(-108)=26244$\\
+$256B$ & $-26112$ & $-26112$\\\midrule
+$\sint$ & $\mathbf{-41576}$ & $\mathbf{41932}$\\
+$\sint/65536$ & $-0{,}6344$ & 0,6398\\
+$\hat y$ & 0 & 1\\\bottomrule
+\end{tabular}\end{table}
+
+\section{Mô phỏng RTL}
+Có ba testbench, lần lượt kiểm tra phần số học, thời gian của pipeline và khối điều khiển qua VIO. Cả ba được chạy trên Icarus Verilog 12 và trên Vivado XSim, đều đạt. Các hình dạng sóng không ghi XSim được vẽ lại từ tệp VCD của Icarus Verilog.
+\begin{table}[H]\centering
+\caption{Tổng hợp kết quả mô phỏng}\label{tab:mophong}
+\begin{tabularx}{\textwidth}{l X c c}\toprule
+Testbench & Nội dung kiểm tra & Icarus & XSim\\\midrule
+Golden & 400 mẫu Test, nạp từng mẫu; so score và pred & 400/400 & 400/400\\
+Golden & 400 mẫu Test, nạp liên tiếp mỗi chu kỳ một mẫu & 400/400 & 400/400\\
+Protocol & 300 đầu ra trên 407 chu kỳ, dữ liệu ngẫu nhiên và cực trị & Đạt & Đạt\\
+Wrapper & Năm phép thử VIO, START/DONE, RST & Đạt & Đạt\\\bottomrule
+\end{tabularx}\end{table}
+
+\subsection{Golden Testbench: số học trên toàn bộ tập Test}
+Testbench \code{tb\_wifi\_golden.sv} đọc 400 vector sinh từ Python, gồm đầu vào, trọng số, score, pred tham chiếu và nhãn thật. Ở lượt thứ nhất, mỗi mẫu được nạp cách nhau hai chu kỳ nghỉ. RTL khớp cả 400 vector, và so với nhãn thật dự đoán đúng 392/400 mẫu, tức accuracy của RTL trong mô phỏng cũng là 98,00\%. Hình~\ref{fig:wgolden} là một đoạn của lượt này, trong đó hai mẫu có score 5734 và 22394 được dự đoán là Phòng 1.
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{song_golden}
+\caption{Golden Testbench, lượt nạp từng mẫu (mẫu thứ 8 đến 14).}\label{fig:wgolden}\end{figure}
+Hình~\ref{fig:wdotre} phóng to mẫu đầu tiên cùng các thanh ghi nội bộ. START được nhận tại cạnh $N$, hai tích xuất hiện sau cạnh $N+1$, score và valid xuất hiện sau cạnh $N+2$, đúng với Bảng~\ref{tab:pipeline}.
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{song_do_tre}
+\caption{Một mẫu đi qua ba tầng pipeline: $-220\cdot(-190)=41800$, $354\cdot(-108)=-38232$, $S=41800-38232-26112=-22544$.}\label{fig:wdotre}\end{figure}
+Ở lượt thứ hai, \code{start} giữ mức 1 và mỗi chu kỳ có một mẫu mới (Hình~\ref{fig:wlientiep}). 400 mẫu được xử lý trong 402 chu kỳ, gồm 400 chu kỳ nạp và 2 chu kỳ trễ. Như vậy trong mô phỏng lõi đạt thông lượng một mẫu mỗi chu kỳ.
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{song_lien_tiep}
+\caption{Golden Testbench, lượt nạp liên tiếp: \code{valid} giữ mức 1 và mỗi chu kỳ có một score mới.}\label{fig:wlientiep}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.97\textwidth]{xsim_golden_song}
+\caption{Golden Testbench trên Vivado XSim: waveform.}\label{fig:xgolden}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.74\textwidth]{xsim_golden_tcl}
+\caption{Golden Testbench trên Vivado XSim: Tcl Console.}\label{fig:xgoldentcl}\end{figure}
+
+\subsection{Protocol Testbench: luồng thời gian}
+Testbench \code{tb\_perceptron\_protocol.sv} thay đổi cả đầu vào lẫn trọng số ở mỗi chu kỳ, chèn khoảng nghỉ, reset khi pipeline đang có dữ liệu và thử các giá trị cực trị $-32768$, $32767$. Testbench có một mô hình tham chiếu riêng và so sánh với RTL ở từng chu kỳ. Hình~\ref{fig:wreset} cho thấy khi \code{rst=1}, các mẫu đang nằm trong pipeline bị hủy và không tạo \code{valid} về sau.
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{song_reset}
+\caption{Reset khi pipeline đang có dữ liệu.}\label{fig:wreset}\end{figure}
+Kết quả trên Vivado XSim được thể hiện ở Hình~\ref{fig:wproto} và Hình~\ref{fig:tproto}: 407 chu kỳ được kiểm tra, 300 đầu ra khớp.
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{wave_protocol}
+\caption{Protocol Testbench trên Vivado XSim; \code{v0}, \code{v1}, \code{sc0}, \code{sc1} thuộc mô hình tham chiếu.}\label{fig:wproto}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.62\textwidth]{tcl_protocol}
+\caption{Protocol Testbench trên Vivado XSim: 407 chu kỳ, 300 đầu ra đạt.}\label{fig:tproto}\end{figure}
+
+\subsection{Wrapper Testbench: START, DONE và RST}
+Testbench \code{tb\_top\_vio.sv} thay IP VIO bằng một mô hình giả lập và chạy đúng năm phép thử sẽ thực hiện trên board. Hình~\ref{fig:wwrap} cho thấy START giữ mức 1 trong 6 chu kỳ nhưng chỉ tạo một xung \code{start\_pulse} và một \code{valid}; DONE được giữ đến lần START kế tiếp.
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{song_wrapper}
+\caption{Wrapper Testbench với hai phép thử đầu: phòng khác ($-41576$) và Phòng 1 (41932).}\label{fig:wwrap}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.6\textwidth]{xsim_wrapper_tcl}
+\caption{Wrapper Testbench trên Vivado XSim: Tcl Console.}\label{fig:xwrap}\end{figure}
+
+\subsection{Thử cài lỗi để kiểm tra testbench}
+Để biết testbench có thực sự bắt được lỗi hay không, đề tài cố ý sửa sai một chỗ trong bản sao của RTL rồi chạy lại cả ba testbench. Bảy lỗi được thử theo cách này (Bảng~\ref{tab:loi}).
+\begin{table}[H]\centering
+\caption{Kết quả của ba testbench trên RTL bị cài lỗi (Icarus Verilog)}\label{tab:loi}
+\begin{tabular}{lccc}\toprule
+Lỗi được cài & Golden & Protocol & Wrapper\\\midrule
+(RTL gốc, không lỗi) & đạt & đạt & đạt\\
+So sánh $S\ge0$ thay vì $S>0$ & bỏ sót & phát hiện & phát hiện\\
+Không mở rộng dấu cho bias & phát hiện & phát hiện & phát hiện\\
+Không mở rộng dấu cho tích $P_1$ & phát hiện & phát hiện & phát hiện\\
+Bias không dịch trái 8 bit & phát hiện & phát hiện & phát hiện\\
+Bias lệch một tầng pipeline & bỏ sót & phát hiện & bỏ sót\\
+Nhân nhầm $W_1$ cho $X_2$ & phát hiện & phát hiện & phát hiện\\
+START theo mức, không bắt cạnh & bỏ sót & bỏ sót & phát hiện\\\bottomrule
+\end{tabular}\end{table}
+Lỗi nào cũng bị ít nhất một testbench phát hiện, nhưng không testbench nào bắt được hết. Golden bỏ sót lỗi $S\ge0$ vì tập Test không có mẫu nào cho $S=0$, và bỏ sót lỗi lệch tầng của bias vì trọng số giữ nguyên trong suốt lúc chạy. Do đó cần giữ cả ba testbench.
+
+\section{Tổng hợp, định tuyến và timing}
+Trọng số được nhập khi chạy nên RTL, tệp XDC và cấu hình IP VIO không phụ thuộc vào dữ liệu huấn luyện. Thiết kế \code{top\_vio} được triển khai trên Vivado 2026.1 bằng kịch bản \code{2\_tao\_bitstream.tcl}.
+\subsection{Schematic}
+Schematic ở Hình~\ref{fig:schematic} cho thấy hai khối nhân DSP, chuỗi cộng và các thanh ghi đầu ra đúng với kiến trúc ba tầng.
+\begin{figure}[H]\centering\includegraphics[width=.62\textwidth]{schematic}
+\caption{Schematic sau tổng hợp của lõi Perceptron, gồm các nhánh nhân, cộng và các thanh ghi.}\label{fig:schematic}\end{figure}
+
+\subsection{Tài nguyên sử dụng}
+Ở bước Synthesis, lõi \code{u\_core} chỉ chiếm 43 LUT, 70 FF và 2 DSP, phần còn lại chủ yếu là IP VIO (Bảng~\ref{tab:synth}, Hình~\ref{fig:util}). Sau định tuyến, toàn hệ thống dùng 766 LUT, 1.443 FF và 2 DSP (Bảng~\ref{tab:impl}). Số liệu sau định tuyến có thêm khối gỡ lỗi \code{dbg\_hub} do Vivado tự chèn, nên hai bảng có phạm vi khác nhau và không so sánh trực tiếp.
+\begin{table}[H]\centering
+\caption{Phân rã tài nguyên của \code{top\_vio} ở bước Synthesis}\label{tab:synth}
+\begin{tabular}{lrrr}\toprule
+Hạng mục & Slice LUT & Slice Registers & DSP\\\midrule
+Lõi \code{u\_core} & 43 & 70 & 2\\ IP \code{u\_vio} & 275 & 630 & 0\\ Toàn hệ thống \code{top\_vio} & 320 & 702 & 2\\\bottomrule
+\end{tabular}\end{table}
+\begin{figure}[H]\centering\includegraphics[width=.95\textwidth]{utilization_synth}
+\caption{Báo cáo utilization theo module ở bước Synthesis.}\label{fig:util}\end{figure}
+\begin{table}[H]\centering
+\caption{Tài nguyên toàn hệ thống sau Implementation}\label{tab:impl}
+\begin{tabular}{lrrr}\toprule
+Tài nguyên & Sử dụng & Khả dụng & Tỷ lệ\\\midrule
+Slice LUT & 766 & 20.800 & 3,68\%\\ Slice Registers & 1.443 & 41.600 & 3,47\%\\ DSP48E1 & 2 & 90 & 2,22\%\\
+Block RAM Tile & 0 & 50 & 0\%\\ Slice & 375 & 8.150 & 4,60\%\\ BUFGCTRL & 2 & 32 & 6,25\%\\\bottomrule
+\end{tabular}\end{table}
+
+\subsection{Timing}
+Thiết kế đáp ứng toàn bộ ràng buộc ở chu kỳ 10 ns (Bảng~\ref{tab:timing}, Hình~\ref{fig:timing}). Đường xấu nhất đi từ khối DSP48E1 \code{u\_core/score\_next} đến thanh ghi \code{pred}, có độ trễ dữ liệu 6,138 ns và còn dư 3,757 ns. Đề tài chưa khảo sát tần số hoạt động tối đa.
+\begin{table}[H]\centering
+\caption{Kết quả Timing Summary sau Implementation của \code{top\_vio}}\label{tab:timing}
+\begin{tabular}{lrl}\toprule
+Tham số & Giá trị & Đánh giá\\\midrule
+Clock period & 10,000 ns & 100 MHz\\ Worst Negative Slack (WNS) & +3,757 ns & Setup đạt\\
+Total Negative Slack (TNS) & 0,000 ns & Không vi phạm setup\\ Worst Hold Slack (WHS) & +0,049 ns & Hold đạt\\
+Total Hold Slack (THS) & 0,000 ns & Không vi phạm hold\\ Worst Pulse Width Slack & +3,750 ns & Đạt\\ Số endpoint vi phạm & 0 & Đạt\\\bottomrule
+\end{tabular}\end{table}
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{timing_summary}
+\caption{Design Timing Summary sau Implementation.}\label{fig:timing}\end{figure}
+
+\subsection{Bus skew, DRC và Methodology}
+Bốn ràng buộc bus skew đều thuộc khối \code{dbg\_hub} và có slack dương (Bảng~\ref{tab:skew}).
+\begin{table}[H]\centering
+\caption{Kết quả bốn ràng buộc bus skew của \code{dbg\_hub}}\label{tab:skew}
+\begin{tabular}{rrrr}\toprule
+Ràng buộc & Skew thực tế (ns) & Giới hạn (ns) & Slack (ns)\\\midrule
+1 & 0,821 & 10,000 & +9,179\\ 2 & 0,750 & 10,000 & +9,250\\ 3 & 0,818 & 10,000 & +9,182\\ 4 & 1,039 & 10,000 & +8,961\\\bottomrule
+\end{tabular}\end{table}
+Báo cáo DRC có sáu cảnh báo mức Warning, không có Error hoặc Critical Warning; Methodology có bốn cảnh báo (Bảng~\ref{tab:drc}).
+\begin{table}[H]\centering
+\caption{Cảnh báo DRC và Methodology sau Implementation}\label{tab:drc}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{30mm} c X}\toprule
+Mã cảnh báo & Số lượng & Nội dung\\\midrule
+LUTAR-1 (Methodology) & 4 & LUT điều khiển reset bất đồng bộ trong \code{dbg\_hub}, nằm ngoài lõi Perceptron.\\
+CFGBVS-1 (DRC) & 1 & Chưa khai báo \code{CFGBVS}/\code{CONFIG\_VOLTAGE} trong XDC; có thể bổ sung theo điện áp bank cấu hình của board.\\
+DPOP-1 (DRC) & 1 & DSP ở đường \code{u\_core/score\_next} có \code{PREG=0}; Vivado gợi ý thêm thanh ghi đầu ra để tăng hiệu năng.\\
+PDCN-1569 (DRC) & 3 & Phương trình LUT thuộc \code{dbg\_hub}.\\
+RTSTAT-10 (DRC) & 1 & Một số net không có tải định tuyến trong \code{dbg\_hub}.\\\bottomrule
+\end{tabularx}\end{table}
+Phần lớn cảnh báo thuộc khối \code{dbg\_hub}. Hai cảnh báo liên quan đến thiết kế là DPOP-1 (gợi ý thêm thanh ghi đầu ra DSP) và CFGBVS-1 (thiếu khai báo điện áp cấu hình). Cả hai không ảnh hưởng đến việc tạo bitstream, cách xử lý được ghi ở phần hướng phát triển.
+
+\subsection{Tạo bitstream}
+Vivado tạo bitstream thành công cho \code{xc7a35ticsg324-1L} (Hình~\ref{fig:bit}).
+\begin{figure}[H]\centering\includegraphics[width=.55\textwidth]{bitstream}
+\caption{Thông báo tạo bitstream thành công.}\label{fig:bit}\end{figure}
+
+\section{Thử nghiệm suy luận trên board}\label{sec:board}
+Board được kết nối qua USB-JTAG và cấu hình bằng Hardware Manager. Sau khi nạp, dashboard VIO hiển thị 7 probe điều khiển và 4 probe quan sát, tất cả ở giá trị 0 (Hình~\ref{fig:dash}).
+\begin{figure}[H]\centering\includegraphics[width=.5\textwidth]{vio_dashboard}
+\caption{Dashboard VIO sau khi nạp bitstream.}\label{fig:dash}\end{figure}
+Kịch bản \code{3\_test\_board.tcl} đưa một xung RST vào lõi và nạp trọng số $W_1=-190$, $W_2=-108$, $B=-102$ qua VIO. Sau đó mỗi phép thử được nhập bằng lệnh \code{nhap X1 X2} trong kịch bản, lệnh này điều khiển VIO theo trình tự:
+\begin{enumerate}
+\item Đặt START = 0.
+\item Ghi $X_1$, $X_2$ ở dạng signed.
+\item Tạo cạnh START $0\to1$.
+\item Đọc DONE, score và pred. VALID hiển thị 0 vì chỉ kéo dài 10 ns.
+\end{enumerate}
+
+\subsection{Hai mẫu từ tập Test}
+Hai mẫu ở mục~\ref{sec:haimau} được nhập lần lượt vào board (Hình~\ref{fig:vio1}).
+\begin{figure}[H]\centering
+\begin{subfigure}{.45\textwidth}\centering\includegraphics[width=.72\textwidth]{vio_phong_khac}\caption{Phòng khác: X1 = 74, X2 = 13.}\end{subfigure}\hfill
+\begin{subfigure}{.45\textwidth}\centering\includegraphics[width=.72\textwidth]{vio_phong_1}\caption{Phòng 1: X1 = $-220$, X2 = $-243$.}\end{subfigure}
+\caption{Hai mẫu Test quan sát trên VIO; giá trị tham chiếu là $-41576$ và 41932.}\label{fig:vio1}\end{figure}
+
+\subsection{Ba vector sát ngưỡng}\label{sec:bien}
+Ba vector được chọn để score nhận đúng ba giá trị sát ngưỡng nhất có thể với bộ trọng số này:
+\begin{equation}\begin{aligned}
+(-109)(-190)+(-50)(-108)-26112&=20710+5400-26112=-2,\\
+(-138)(-190)+(1)(-108)-26112&=26220-108-26112=0,\\
+(-113)(-190)+(-43)(-108)-26112&=21470+4644-26112=+2.
+\end{aligned}\end{equation}
+Nhãn đúng theo quy ước $S>0$ lần lượt là 0, 0 và 1.
+\begin{figure}[H]\centering
+\begin{subfigure}{.32\textwidth}\centering\includegraphics[width=.9\textwidth]{vio_bien_am}\caption{$S=-2$, pred = 0.}\end{subfigure}\hfill
+\begin{subfigure}{.32\textwidth}\centering\includegraphics[width=.9\textwidth]{vio_bien_0}\caption{$S=0$, pred = 0.}\end{subfigure}\hfill
+\begin{subfigure}{.32\textwidth}\centering\includegraphics[width=.9\textwidth]{vio_bien_duong}\caption{$S=+2$, pred = 1.}\end{subfigure}
+\caption{Kiểm thử ngưỡng trên FPGA; chú thích ghi giá trị tham chiếu.}\label{fig:vio2}\end{figure}
+
+\subsection{Đối chiếu kết quả}
+Bảng~\ref{tab:doichieu} đặt giá trị tham chiếu tính bằng Python cạnh giá trị đọc trên VIO.
+\begin{table}[H]\centering
+\caption{Đối chiếu năm phép thử giữa Python Q8.8 và FPGA}\label{tab:doichieu}
+\begin{tabular}{lrrrcrc}\toprule
+& & & \multicolumn{2}{c}{Tham chiếu} & \multicolumn{2}{c}{Đọc trên VIO}\\\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Trường hợp & X1 & X2 & Score & Pred & Score & Pred\\\midrule
+Phòng khác (Test) & 74 & 13 & $-41576$ & 0 & $-41576$ & 0\\
+Phòng 1 (Test) & $-220$ & $-243$ & 41932 & 1 & 41932 & 1\\
+Sát biên âm & $-109$ & $-50$ & $-2$ & 0 & $-2$ & 0\\
+Đúng biên & $-138$ & 1 & 0 & 0 & 0 & 0\\
+Sát biên dương & $-113$ & $-43$ & 2 & 1 & 2 & 1\\\bottomrule
+\end{tabular}\end{table}
+Cả năm phép thử trên board cho score và pred trùng với giá trị tham chiếu, bao gồm ba trường hợp sát ngưỡng.
+
+\subsection{Chạy toàn bộ tập Test trên board}
+Kịch bản \code{3\_test\_board.tcl} tự nhập lần lượt 400 mẫu Test qua VIO, đọc score và pred, so với Python rồi ghi vào tệp \code{ket\_qua\_board.csv}. Cả 400/400 mẫu khớp ở cả score và pred. Tính theo pred đọc từ board, accuracy là 98,00\%, đúng bằng accuracy của mô hình Q8.8 trên PC (Hình~\ref{fig:board400}).
+\begin{figure}[H]\centering\includegraphics[width=.97\textwidth]{board_400_mau}
+\caption{Tcl Console sau khi chạy 400 mẫu Test trên board.}\label{fig:board400}\end{figure}
+Số liệu trong \code{ket\_qua\_board.csv} được vẽ lại ở Hình~\ref{fig:boardve}. Tám mẫu board phân loại sai so với nhãn thật đúng là tám mẫu đã liệt kê ở Bảng~\ref{tab:mausai}, đều nằm gần đường $S=0$. Ở hình bên phải, 400 điểm đều nằm trên đường $y=x$, nghĩa là score đọc từ board không lệch đơn vị nào so với Python.
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{board_400}
+\caption[Kết quả 400 mẫu đọc từ board]{Kết quả 400 mẫu Test đọc từ board: (a) nhãn board trả về và đường $S=0$; (b) score đọc từ board so với score tính bằng Python.}\label{fig:boardve}\end{figure}

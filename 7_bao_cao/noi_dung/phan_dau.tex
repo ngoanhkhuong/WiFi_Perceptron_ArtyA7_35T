@@ -1,0 +1,27 @@
+\chapter*{LỜI CAM ĐOAN}
+\addcontentsline{toc}{chapter}{LỜI CAM ĐOAN}
+Em xin cam đoan báo cáo Thực tập cơ sở 2 với đề tài ``Perceptron / NN 1 lớp phân loại tuyến tính (fixed-point)'' trình bày kết quả thực hiện đề tài của em dưới sự hướng dẫn của ThS. Nguyễn Thanh Ngọc.
+
+Các số liệu trong báo cáo được lấy từ chương trình huấn luyện, mô phỏng, báo cáo của Vivado và thử nghiệm trên board Arty A7-35T của đề tài. Bộ dữ liệu và các tài liệu tham khảo được trích dẫn nguồn. Em chịu trách nhiệm về nội dung đã trình bày.
+\begin{flushright}
+\begin{minipage}{7.5cm}\centering
+Hà Nội, tháng 12 năm 2026\\[2pt]
+\textbf{Sinh viên thực hiện}\\[2.2cm]
+Ngô Anh Khương
+\end{minipage}
+\end{flushright}
+\chapter*{LỜI CẢM ƠN}
+\addcontentsline{toc}{chapter}{LỜI CẢM ƠN}
+Em xin gửi lời cảm ơn đến ThS. Nguyễn Thanh Ngọc đã hướng dẫn và góp ý trong quá trình thực hiện đề tài. Em cũng xin cảm ơn các thầy cô Bộ môn Điện tử máy tính, Khoa Điện tử vi mạch, Học viện Kỹ thuật mật mã đã giảng dạy những kiến thức làm nền tảng cho đề tài này.
+
+Do thời gian và kinh nghiệm còn hạn chế, báo cáo khó tránh khỏi thiếu sót. Em mong nhận được ý kiến đóng góp của thầy cô để hoàn thiện hơn.
+
+\chapter*{TÓM TẮT ĐỀ TÀI}
+\addcontentsline{toc}{chapter}{TÓM TẮT ĐỀ TÀI}
+Đề tài thiết kế bộ phân loại tuyến tính hai lớp dùng một neuron Perceptron, tính bằng số fixed-point Q8.8 có dấu và chạy trên FPGA Arty A7-35T. Bài toán được chọn là nhận biết một điện thoại có đang ở Phòng 1 hay không dựa vào cường độ sóng của hai bộ phát WiFi. Dữ liệu lấy từ bộ Wireless Indoor Localization của UCI, gồm 2.000 lần đo tại bốn phòng, chia thành 1.200 mẫu Train, 400 mẫu Validation và 400 mẫu Test.
+
+Mô hình được huấn luyện bằng Python và cho trọng số nguyên $(W_1,W_2,B)=(-190,-108,-102)$. Trên tập Test, mô hình Q8.8 đạt accuracy 98,00\% và recall 99,00\%, cho cùng nhãn với mô hình số thực ở cả 400 mẫu. Khi khảo sát 100 seed, nếu chỉ dùng một sóng thì accuracy trung bình là 78,20\% (WiFi 1) hoặc 73,72\% (WiFi 5), còn dùng cả hai sóng thì đạt 97,94\%.
+
+Lõi Verilog gồm ba tầng pipeline, có hai phép nhân $16\times16$ bit có dấu, cộng bias và so sánh score 34 bit với 0. Kết quả mô phỏng trùng với Python ở cả 400 mẫu Test, cả khi nạp từng mẫu lẫn khi nạp liên tiếp mỗi chu kỳ một mẫu. Sau triển khai, thiết kế \code{top\_vio} đạt timing ở 100 MHz với WNS +3,757 ns, dùng 766 LUT, 1.443 FF và 2 DSP48E1. Trên board, năm phép thử nhập qua VIO (hai mẫu Test và ba vector sát ngưỡng) cho kết quả đúng như tính trước, và cả 400 mẫu Test đều có score, pred trùng với Python.
+
+\medskip\noindent\textbf{Từ khóa:} Perceptron, phân loại tuyến tính, fixed-point Q8.8, FPGA, Arty A7-35T, WiFi RSSI, định vị trong nhà, Verilog, Vivado.

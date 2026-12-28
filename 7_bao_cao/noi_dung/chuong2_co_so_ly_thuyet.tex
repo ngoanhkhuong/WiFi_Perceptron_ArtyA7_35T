@@ -1,0 +1,210 @@
+% ===== CHƯƠNG 2 =====
+\chapter{CƠ SỞ TOÁN HỌC VÀ SỐ HỌC FIXED-POINT}\label{ch:coso}
+\section{Cường độ sóng WiFi và bài toán nhận biết phòng}
+Cường độ tín hiệu thu (RSSI) được đo theo dBm, là thang logarit so với 1 mW:
+\begin{equation}P_{\mathrm{dBm}}=10\log_{10}\frac{P}{1\,\mathrm{mW}}.\end{equation}
+Công suất thu trong nhà thường nhỏ hơn 1 mW nhiều lần nên RSSI là số âm và càng gần 0 thì sóng càng mạnh. Theo mô hình suy hao log khoảng cách \cite{rappaport}, cường độ thu ở khoảng cách $d$ là
+\begin{equation}P(d)=P(d_0)-10\,n\log_{10}\frac{d}{d_0}+\xi,\end{equation}
+trong đó $n$ là hệ số suy hao của môi trường, $d_0$ là khoảng cách chuẩn và $\xi$ là dao động do vật cản. Mỗi phòng có khoảng cách và vật cản khác nhau đến từng bộ phát, nên tạo thành một vùng riêng trên mặt phẳng cường độ sóng. Phần dao động $\xi$ làm các vùng này loang ra và có thể chồng lên nhau.
+
+\section{Bài toán phân loại nhị phân}
+Mỗi mẫu đầu vào là vector hai chiều
+\begin{equation}
+\bm{x}=\begin{bmatrix}x_1\\x_2\end{bmatrix}\in\mathbb{R}^2,\qquad y\in\{0,1\}.
+\end{equation}
+Perceptron có trọng số $\bm{w}=[w_1,w_2]^T$ và hệ số dịch $b$ (bias). Điểm quyết định (score) là
+\begin{equation}\label{eq:score}
+s(\bm{x})=\bm{w}^T\bm{x}+b=w_1x_1+w_2x_2+b.
+\end{equation}
+Hàm kích hoạt là hàm ngưỡng cứng:
+\begin{equation}
+\hat y=H(s)=\begin{cases}1,& s>0,\\0,& s\le 0.\end{cases}
+\end{equation}
+Theo quy ước này, score bằng 0 được xếp vào lớp 0. Python, testbench và Verilog đều dùng chung quy ước này. Cấu trúc mạng được minh họa ở Hình~\ref{fig:perceptron}, trong đó $z_1,z_2$ là đầu vào sau chuẩn hóa.
+\begin{figure}[H]\centering
+\begin{tikzpicture}[khoi/.append style={minimum height=8mm,minimum width=20mm}]
+\node[khoi](z1){$z_1$ — WiFi 1};
+\node[khoi,below=8mm of z1](z2){$z_2$ — WiFi 5};
+\node[khoi,right=6mm of z1](p1){$w_1z_1$};
+\node[khoi,right=6mm of z2](p2){$w_2z_2$};
+\node[draw,circle,fill=black!5,minimum size=11mm] (s) at ($(p1)!0.5!(p2)+(24mm,0)$){\Large$\Sigma$};
+\node[khoi,below=14mm of s](b){Bias $b$};
+\node[khoi,fill=black!5,right=7mm of s](h){Hàm ngưỡng\\$\hat y=\mathbb{I}(s>0)$};
+\node[khoi,right=6mm of h](y){$\hat y\in\{0,1\}$};
+\draw[mui](z1)--(p1);\draw[mui](z2)--(p2);\draw[mui](p1.east)--(s);\draw[mui](p2.east)--(s);
+\draw[mui](b)--(s);\draw[mui](s)--(h);\draw[mui](h)--(y);
+\node[above=9mm of s]{$s=w_1z_1+w_2z_2+b$};
+\end{tikzpicture}
+\caption[Cấu trúc Perceptron một lớp]{Cấu trúc một neuron Perceptron và quy tắc phân loại nhị phân.}\label{fig:perceptron}
+\end{figure}
+
+\section{Ý nghĩa hình học: đường quyết định}
+Tập điểm $s(\bm{x})=0$ là một đường thẳng trong mặt phẳng:
+\begin{equation}w_1x_1+w_2x_2+b=0\quad\Longleftrightarrow\quad x_2=-\frac{w_1}{w_2}x_1-\frac{b}{w_2}\quad(w_2\neq0).\end{equation}
+Vector $\bm{w}$ vuông góc với đường thẳng và hướng về phía lớp 1. Nếu một trong hai trọng số gần bằng 0, đường thẳng gần song song với một trục và đầu vào tương ứng gần như không được dùng. Ngược lại, đường nghiêng rõ cho thấy cả hai đầu vào cùng tham gia quyết định. Do chỉ có một đường thẳng, Perceptron đơn không biểu diễn được biên cong hoặc nhiều vùng tách rời.
+
+\section{Nguyên lý huấn luyện Perceptron}
+\subsection{Tính toán tiến và quyết định lớp}
+Với mẫu thứ $i$, đầu vào sau chuẩn hóa là $\bm{z}_i=[z_{i1},z_{i2}]^T$, vector tham số là $\bm\theta=[w_1,w_2,b]^T$. Viết đầu vào mở rộng $\bar{\bm z}_i=[z_{i1},z_{i2},1]^T$, ta có
+\begin{equation}
+s_i=\bm\theta^T\bar{\bm z}_i=w_1z_{i1}+w_2z_{i2}+b,\qquad \hat y_i=\mathbb{I}(s_i>0).
+\end{equation}
+Độ lớn của score không mang ý nghĩa xác suất; nhãn chỉ phụ thuộc dấu của score.
+
+\subsection{Quy tắc sửa trọng số trên một mẫu}
+Thuật toán học Perceptron do Rosenblatt đề xuất \cite{rosenblatt}. Đổi nhãn về miền đối xứng $t_i=2y_i-1\in\{-1,+1\}$. Biên có dấu của mẫu $i$ là
+\begin{equation}m_i=t_is_i=t_i(\bm w^T\bm z_i+b).\end{equation}
+Khi $m_i>0$, mẫu nằm đúng phía của siêu phẳng; khi $m_i<0$, mẫu nằm sai phía. Quy tắc Perceptron kinh điển cập nhật tại mẫu có $m_i\le0$:
+\begin{equation}\label{eq:update}
+\begin{aligned}\bm w^{(k+1)}&=\bm w^{(k)}+\eta\,t_i\bm z_i,\\ b^{(k+1)}&=b^{(k)}+\eta\,t_i,\end{aligned}\qquad \eta>0.
+\end{equation}
+Nếu $m_i>0$ thì giữ nguyên tham số. Viết theo từng thành phần, với $t_i=+1$, $w_1$ tăng thêm $\eta z_{i1}$, $w_2$ tăng thêm $\eta z_{i2}$ và bias tăng $\eta$; với $t_i=-1$, các bước cập nhật đổi dấu. Về hình học, phép cập nhật làm tăng $t_is_i$ của mẫu đang bị phân loại sai hoặc nằm trên ranh giới. Tại mẫu có nhãn dự đoán khác nhãn thật, có thể viết tương đương $\bm w\leftarrow\bm w+\eta(y_i-\hat y_i)\bm z_i$, $b\leftarrow b+\eta(y_i-\hat y_i)$.
+
+Riêng trường hợp score đúng bằng 0, lúc suy luận đề tài lấy $\hat y=0$, còn lúc huấn luyện thì điều kiện $t_is_i\le0$ vẫn cho cập nhật trọng số.
+
+\subsection{Vai trò của tốc độ học khi khởi tạo bằng 0}\label{sec:eta}
+Khi khởi tạo $\bm\theta^{(0)}=\bm 0$ và không có regularization, mọi bước cập nhật \eqref{eq:update} đều có dạng $\eta$ nhân với một vector không phụ thuộc $\eta$. Do đó
+\begin{equation}\bm\theta^{(k)}(\eta)=\eta\,\bm\theta^{(k)}(1),\end{equation}
+và dấu của $s_i$ không đổi khi thay $\eta$. Như vậy tốc độ học không làm đổi nhãn của mô hình float mà chỉ làm đổi độ lớn của trọng số. Với fixed-point thì độ lớn này đáng quan tâm, vì trọng số quá nhỏ chỉ chiếm vài mức lượng tử và bị làm tròn rất thô. Mục~\ref{sec:kseta} dùng tính chất này để chọn $\eta_0$ phù hợp với Q8.8.
+
+\subsection{Huấn luyện nhiều epoch và chọn checkpoint}\label{sec:epoch}
+Đề tài sử dụng lớp \code{Perceptron} của scikit-learn \cite{sklearn} với $\eta_0=0{,}1$, không regularization, \code{shuffle=True} và \code{random\_state=93}. Mỗi epoch gọi \code{partial\_fit} một lần trên 1.200 mẫu Train. Do \code{random\_state} là số nguyên cố định, các epoch dùng cùng một thứ tự trộn mẫu. Với $e=1,\dots,120$, đặt
+\begin{equation}(B_e,F_e)=\bigl(\mathrm{BalancedAccuracy}_{\mathrm{val}}(e),\ \mathrm{F1}_{\mathrm{val}}(e)\bigr).\end{equation}
+Epoch được chọn theo thứ tự ưu tiên từ trái qua phải:
+\begin{equation}e^*=\operatorname*{argmax}_{1\le e\le120}(B_e,F_e,-e).\end{equation}
+Nghĩa là ưu tiên balanced accuracy, sau đó đến F1, cuối cùng là epoch sớm hơn. Tập Test không tham gia bước này.
+Toàn bộ quy trình được tóm tắt ở Thuật toán~\ref{alg:train}.
+\begin{algorithm}[H]
+\caption{Huấn luyện Perceptron và chọn checkpoint}\label{alg:train}
+\begin{algorithmic}[1]
+\Require Train $\{(\bm z_i,y_i)\}$ và Validation đã chuẩn hóa; $\eta$; $E=120$
+\Ensure $(W_1,W_2,B)$ ở dạng Q8.8
+\State $\bm w\gets\bm0,\ b\gets0,\ (B^*,F^*)\gets(-\infty,-\infty)$
+\For{$e=1$ \textbf{to} $E$}
+  \For{mỗi mẫu $i$ của Train theo thứ tự đã trộn}
+    \State $t_i\gets2y_i-1$
+    \If{$t_i(\bm w^T\bm z_i+b)\le0$}
+      \State $\bm w\gets\bm w+\eta\,t_i\bm z_i;\quad b\gets b+\eta\,t_i$
+    \EndIf
+  \EndFor
+  \State Tính $(B_e,F_e)$ của $(\bm w,b)$ trên Validation
+  \If{$(B_e,F_e)>(B^*,F^*)$ theo thứ tự từ điển}
+    \State $(B^*,F^*)\gets(B_e,F_e);\quad(\bm w^*,b^*)\gets(\bm w,b)$
+  \EndIf
+\EndFor
+\State \Return $\rint(256\,\bm w^*),\ \rint(256\,b^*)$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Điều kiện hội tụ}
+Nếu dữ liệu phân tách tuyến tính, tức tồn tại vector đơn vị $\bm u$ và $\gamma>0$ sao cho $t_i\bm u^T\bar{\bm z}_i\ge\gamma$ với mọi $i$, và $\|\bar{\bm z}_i\|_2\le R$, số lần cập nhật bị chặn bởi $M\le(R/\gamma)^2$. Dữ liệu WiFi có một số mẫu của phòng khác nằm lẫn trong vùng Phòng 1 nên không thỏa giả thiết này. Khi đó thuật toán không dừng lại ở một nghiệm, và cần quy tắc chọn epoch như ở mục~\ref{sec:epoch}.
+
+\section{Chuẩn hóa đặc trưng}\label{sec:chuanhoa}
+Trên tập Train $\mathcal T$, với mỗi đầu vào $j$ tính
+\begin{equation}\mu_j=\frac1N\sum_{i\in\mathcal T}r_{ij},\qquad \sigma_j=\sqrt{\frac1N\sum_{i\in\mathcal T}(r_{ij}-\mu_j)^2},\qquad N=1200,\end{equation}
+rồi áp dụng cùng $(\mu_j,\sigma_j)$ cho cả ba tập:
+\begin{equation}\label{eq:scaler}z_{ij}=\frac{r_{ij}-\mu_j}{\sigma_j}.\end{equation}
+Chuẩn hóa đưa RSSI từ khoảng $[-89,-10]$ dBm về vài đơn vị quanh 0, vừa giúp hai đầu vào có thang tương đương khi học, vừa tận dụng tốt miền Q8.8. Do phép biến đổi là tuyến tính theo từng đầu vào, ranh giới vẫn là đường thẳng khi vẽ theo dBm:
+\begin{equation}\label{eq:vatly}
+s(r_1,r_2)=\frac{w_1}{\sigma_1}r_1+\frac{w_2}{\sigma_2}r_2+\Bigl(b-\frac{w_1\mu_1}{\sigma_1}-\frac{w_2\mu_2}{\sigma_2}\Bigr).
+\end{equation}
+
+\section{Định dạng Q8.8 có dấu và số học phần cứng}
+\subsection{Mã hóa số thực thành từ 16 bit}
+Định dạng signed Q8.8 có tổng độ rộng $W=16$ bit, phần lẻ $F=8$ bit và sử dụng mã bù hai. Một từ bit được xem như số nguyên signed $X\in[-2^{15},2^{15}-1]$; số thực mà nó biểu diễn là
+\begin{equation}\widetilde x=\frac{X}{2^8}=\frac{X}{256},\qquad \Delta=2^{-8}=0{,}00390625.\end{equation}
+Miền số thực là $-128\le\widetilde x\le127{,}99609375$. Số thực $x$ được lượng tử hóa bằng
+\begin{equation}X=Q_{8.8}(x)=\rint(2^8x),\qquad -32768\le X\le32767.\end{equation}
+Hàm \code{numpy.rint} làm tròn tới số nguyên gần nhất, nếu đúng chính giữa thì chọn số nguyên chẵn (ties to even). Chương trình Python kiểm tra phạm vi và báo lỗi nếu giá trị vượt 16 bit signed, không sử dụng cơ chế bão hòa (saturate).
+
+Nếu $X<0$, cách hiển thị unsigned của cùng 16 bit là $U=2^{16}+X$. Ví dụ $X=-190$ có $U=65346$ và HEX \code{FF42}. Trong Vivado VIO, [S] diễn giải mẫu bit là signed decimal, [H] là hexadecimal, còn [U] là unsigned decimal; đổi radix không làm thay đổi các bit lưu trong FPGA. Bảng~\ref{tab:mahoa} nêu một số ví dụ quy đổi.
+\begin{table}[H]\centering
+\caption{Phân biệt giá trị thực, số nguyên được lưu và mã bit bù hai}\label{tab:mahoa}
+\begin{tabular}{rrl}\toprule
+Giá trị thực & Số nguyên $X=\rint(256x)$ & HEX 16 bit\\\midrule
+$+1{,}5$ & 384 & \code{0180}\\ $+0{,}5$ & 128 & \code{0080}\\ $-0{,}5$ & $-128$ & \code{FF80}\\
+$-1{,}0$ & $-256$ & \code{FF00}\\ $74/256$ & 74 & \code{004A}\\ $-190/256$ & $-190$ & \code{FF42}\\\bottomrule
+\end{tabular}\end{table}
+
+\subsection{Quy tắc cộng và nhân số fixed-point}
+Với $X=\rint(256x)$ và $W=\rint(256w)$, tích nguyên signed là $P=XW$. Số thực được biểu diễn bởi tích là
+\begin{equation}\widetilde p=\frac{P}{2^{16}}=\frac{X}{256}\,\frac{W}{256}\approx xw.\end{equation}
+Hình~\ref{fig:q88} thể hiện cấu trúc bit, miền giá trị và hai ví dụ quy đổi. Hai toán hạng 16 bit tạo tích signed 32 bit có 16 bit phần lẻ (Q16.16). RTL giữ nguyên toàn bộ tích, không dịch phải sau phép nhân, nên tầng nhân không phát sinh thêm sai số làm tròn. Ví dụ $X=384$ và $W=128$ tạo $P=49152$, tức $P/65536=0{,}75$.
+\begin{figure}[H]\centering
+\begin{tikzpicture}[x=8.6mm,y=8mm]
+\foreach \i in {15,...,0}{\pgfmathtruncatemacro\c{15-\i}
+ \ifnum\i=15 \draw[fill=black!10](\c,0)rectangle++(1,1);\else\draw(\c,0)rectangle++(1,1);\fi
+ \node[font=\footnotesize]at(\c+.5,.5){$b_{\i}$};}
+\node at(8,1.45){16 bit, mã bù hai};
+\node[font=\small]at(.5,-.45){Dấu};
+\draw(1.1,-.15)--(7.9,-.15);\node[font=\small]at(4.5,-.5){7 bit giá trị nguyên còn lại};
+\draw(8.1,-.15)--(15.9,-.15);\node[font=\small]at(12,-.5){8 bit phần lẻ};
+\node[khoi,fill=black!5,minimum width=136mm]at(8,-1.6){$x_{\mathrm{real}}\approx X/2^8,\quad X=\rint(256\,x_{\mathrm{real}})$};
+\node[khoi,minimum width=136mm]at(8,-2.75){Miền biểu diễn: $[-128;\ 127{,}99609375]$; bước lượng tử: $1/256$};
+\node[khoi,minimum width=66mm]at(3.9,-3.9){$13{,}75\to X=3520\to$ \code{0x0DC0}};
+\node[khoi,minimum width=66mm]at(12.1,-3.9){$-190/256\to X=-190\to$ \code{0xFF42}};
+\end{tikzpicture}
+\caption[Cấu trúc biểu diễn Q8.8 có dấu]{Cấu trúc 16 bit và quy tắc biểu diễn số cố định Q8.8 có dấu.}\label{fig:q88}
+\end{figure}
+
+Đối với phép cộng, các số hạng phải có cùng hệ số tỷ lệ. Bias $B$ ở dạng Q8.8, còn $P_1,P_2$ ở dạng Q16.16; do đó cần nhân bias với $2^8$, tương đương dịch trái 8 bit sau khi mở rộng dấu:
+\begin{equation}\label{eq:sint}\sint=X_1W_1+X_2W_2+256B.\end{equation}
+Điểm phân loại theo đơn vị thực và nhãn ở đầu ra là
+\begin{equation}\widetilde s=\frac{\sint}{2^{16}},\qquad\boxed{\hat y_{\mathrm{FPGA}}=\begin{cases}1,&\sint>0,\\0,&\sint\le0.\end{cases}}\end{equation}
+Phép so sánh $\sint>0$ được thực hiện trực tiếp trên số nguyên, không cần đổi về floating-point hay chia cho 65536 trên FPGA.
+
+\subsection{Mở rộng dấu và xác định độ rộng score 34 bit}
+Khi cộng tích signed 32 bit $P$ trong datapath rộng 34 bit, bit dấu được nhân bản ở hai bit cao:
+\begin{equation}\mathrm{sext}_{34}(P)=\underbrace{\{P_{31},P_{31}\}}_{\text{2 bit dấu}}\,\|\,P_{31:0}.\end{equation}
+Với bias signed 16 bit, biểu diễn $256B$ ở 34 bit gồm 10 bit sao chép dấu, tiếp theo 16 bit bias và 8 bit 0 phía thấp. Phép nối bit trong RTL được trình bày ở Listing~\ref{lst:ext}.
+\begin{lstlisting}[language=Verilog,caption={Cộng tích signed Q16.16 với bias Q8.8 sau mở rộng dấu},label=lst:ext]
+wire signed [33:0] p1_ext = {{2{prod1_r[31]}}, prod1_r};
+wire signed [33:0] p2_ext = {{2{prod2_r[31]}}, prod2_r};
+wire signed [33:0] bias_ext = {{10{bias_r1[15]}}, bias_r1, 8'b0};
+wire signed [33:0] score_next = p1_ext + p2_ext + bias_ext;
+\end{lstlisting}
+Với mỗi toán hạng 16 bit signed, $|X_i|,|W_i|\le2^{15}$ và $|B|\le2^{15}$. Theo bất đẳng thức tam giác:
+\begin{equation}|\sint|\le2(2^{15})^2+2^{15}2^8=2^{31}+2^{23}<2^{32}.\end{equation}
+Miền signed 33 bit là $[-2^{32},2^{32}-1]$ nên đã đủ chứa giá trị này; RTL dùng signed 34 bit để có thêm biên an toàn. Score 34 bit với 16 bit phần lẻ được ký hiệu là Q18.16 (18 bit phía nguyên bao gồm dấu), miền biểu diễn $[-131072,131072)$.
+
+Cách ba số hạng được căn thẳng hàng trước khi cộng được minh họa ở Hình~\ref{fig:canbit}.
+\begin{figure}[H]\centering
+\begin{tikzpicture}[x=3.45mm,y=7mm,every node/.style={font=\footnotesize}]
+\foreach \y/\t in {0/$P_1$,-1.3/$P_2$}{
+ \draw[fill=orange!25](0,\y)rectangle(2,\y+1);\draw[fill=blue!10](2,\y)rectangle(18,\y+1);\draw[fill=blue!5](18,\y)rectangle(34,\y+1);
+ \node[left]at(0,\y+.5){\t};\node at(1,\y+.5){SS};\node at(10,\y+.5){phần nguyên của tích (16 bit)};\node at(26,\y+.5){phần lẻ (16 bit)};}
+\draw[fill=orange!25](0,-2.6)rectangle(10,-1.6);\draw[fill=blue!10](10,-2.6)rectangle(26,-1.6);\draw[fill=black!8](26,-2.6)rectangle(34,-1.6);
+\node[left]at(0,-2.1){$256B$};\node at(5,-2.1){10 bit dấu};\node at(14,-2.1){bias: 8 bit nguyên};\node at(22,-2.1){8 bit lẻ};\node at(30,-2.1){8 bit 0};
+\draw[line width=.9pt](-2,-2.95)--(34,-2.95);\node at(-1.6,-1.55){$+$};
+\draw[fill=green!12](0,-4.2)rectangle(18,-3.2);\draw[fill=green!6](18,-4.2)rectangle(34,-3.2);
+\node[left]at(0,-3.7){$\sint$};\node at(9,-3.7){18 bit nguyên có dấu};\node at(26,-3.7){16 bit phần lẻ};
+\draw[dashed,black!60](18,1.25)--(18,-4.45);\node[above]at(18,1.2){dấu phẩy nhị phân};
+\node[below]at(.6,-4.25){bit 33};\node[below]at(33.4,-4.25){bit 0};
+\end{tikzpicture}
+\caption{Căn chỉnh dấu phẩy của hai tích Q16.16 và bias Q8.8 trong bộ cộng 34 bit.}\label{fig:canbit}\end{figure}
+
+\subsection{Sai số lượng tử hóa và khả năng đổi nhãn gần ranh giới}
+Nếu không vượt miền, phép làm tròn có sai số $|\varepsilon|\le\epsilon=1/512$. Đặt $\widetilde x_i=x_i+\varepsilon_{x_i}$, $\widetilde w_i=w_i+\varepsilon_{w_i}$ và $\widetilde b=b+\varepsilon_b$. So với điểm float $s=\sum_iw_ix_i+b$:
+\begin{align}
+\widetilde s-s&=\sum_{i=1}^2\bigl(w_i\varepsilon_{x_i}+x_i\varepsilon_{w_i}+\varepsilon_{x_i}\varepsilon_{w_i}\bigr)+\varepsilon_b,\\
+|\widetilde s-s|&\le\sum_{i=1}^2\bigl(\epsilon|w_i|+\epsilon|x_i|+\epsilon^2\bigr)+\epsilon=:E(\bm x,\bm w).\label{eq:chanE}
+\end{align}
+Nếu $s>E(\bm x,\bm w)$ thì $\widetilde s>0$; nếu $s<-E(\bm x,\bm w)$ thì $\widetilde s<0$. Như vậy, chỉ các mẫu có điểm quyết định float gần 0 mới có khả năng đổi nhãn do lượng tử hóa. Chặn trên phụ thuộc độ lớn của trọng số và của đầu vào từng mẫu. Chặn này được so với sai số đo trên tập Test ở mục~\ref{sec:saiso}.
+
+\subsection{Phương trình ranh giới trên số nguyên}
+Trên FPGA, ranh giới được tính hoàn toàn ở miền số nguyên:
+\begin{equation}W_1X_1+W_2X_2+256B=0.\end{equation}
+Score chỉ có thể thay đổi theo bội của $g=\gcd(W_1,W_2,256B)$. Với $(W_1,W_2,B)=(-190,-108,-102)$ thì $g=2$, nên ba giá trị score sát ngưỡng nhất có thể xảy ra là $-2$, $0$ và $+2$. Ba vector tương ứng được dùng để kiểm thử ngưỡng ở mục~\ref{sec:bien}.
+
+\section{Các thước đo đánh giá}
+Với lớp dương là $y=1$ (Phòng 1), $TP$ và $TN$ là số mẫu lớp 1 và lớp 0 dự đoán đúng, $FP$ là số mẫu phòng khác bị nhận nhầm thành Phòng 1, $FN$ là số mẫu Phòng 1 bị bỏ sót. Các chỉ số gồm:
+\begin{align}
+\text{Accuracy}&=\frac{TP+TN}{TP+TN+FP+FN},\\
+\text{Precision}&=\frac{TP}{TP+FP},\\
+\text{Recall}&=\frac{TP}{TP+FN},\\
+\text{F1}&=\frac{2\,\text{Precision}\cdot\text{Recall}}{\text{Precision}+\text{Recall}},\\
+\text{Specificity}&=\frac{TN}{TN+FP},\\
+\text{BalancedAccuracy}&=\frac{\text{Recall}+\text{Specificity}}{2}.
+\end{align}
+
+Vì ba phần tư số mẫu thuộc lớp 0, một bộ phân loại luôn trả lời ``phòng khác'' đã đạt accuracy 75\%. Balanced accuracy của bộ phân loại đó chỉ là 50\%, nên chỉ số này được dùng cùng với accuracy.

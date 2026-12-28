@@ -1,0 +1,15 @@
+| Tool Version : Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
+| Date         : Fri Dec 25 16:53:45 2026
+| Design       : top_vio
+| Device       : xc7a35ticsg324-1L
+| Design State : Fully Routed
+
+Checks found: 6
++-----------+----------+-----------------------------------------------------+--------+
+| Rule      | Severity | Description                                         | Checks |
++-----------+----------+-----------------------------------------------------+--------+
+| CFGBVS-1  | Warning  | Missing CFGBVS and CONFIG_VOLTAGE Design Properties | 1      |
+| DPOP-1    | Warning  | PREG Output pipelining                              | 1      |
+| PDCN-1569 | Warning  | LUT equation term check                             | 3      |
+| RTSTAT-10 | Warning  | No routable loads                                   | 1      |
++-----------+----------+-----------------------------------------------------+--------+

@@ -1,0 +1,233 @@
+% ===== CHƯƠNG 3 =====
+\chapter{DỮ LIỆU, HUẤN LUYỆN VÀ KHẢO SÁT}\label{ch:dulieu}
+\section{Nguồn dữ liệu thực nghiệm}
+Bộ dữ liệu \textit{Wireless Indoor Localization} do Rajen Bhatt công bố trên UCI Machine Learning Repository (Dataset ID 422, DOI 10.24432/C51880, giấy phép CC BY 4.0) \cite{uci}. Cường độ của bảy sóng WiFi được đo bằng điện thoại tại bốn phòng; bộ dữ liệu được dùng trong nghiên cứu định vị người dùng trong nhà của Rohra và cộng sự \cite{rohra}. Tài liệu của gói QuadratiK cho biết nơi đo là một văn phòng tại Pittsburgh, Hoa Kỳ \cite{quadratik}. Nội dung tệp được mô tả ở Bảng~\ref{tab:cot} và Bảng~\ref{tab:mau}.
+\begin{table}[H]\centering
+\caption{Cấu trúc tệp \code{wifi\_localization.txt}}\label{tab:cot}
+\begin{tabularx}{\textwidth}{l l X}\toprule
+Cột & Kiểu & Ý nghĩa\\\midrule
+1–7 & Số nguyên, dBm & Cường độ sóng của WiFi 1 đến WiFi 7; giá trị từ $-98$ đến $-10$\\
+8 & 1, 2, 3, 4 & Số phòng nơi đo, mỗi phòng 500 mẫu\\\midrule
+Tổng & 2.000 dòng & Không có ô trống, không có hai dòng trùng cả bảy sóng\\\bottomrule
+\end{tabularx}\end{table}
+\begin{table}[H]\centering
+\caption{Dòng đầu tiên của mỗi phòng trong dữ liệu (dBm)}\label{tab:mau}
+\begin{tabular}{ccccccc|c}\toprule
+WiFi 1 & WiFi 2 & WiFi 3 & WiFi 4 & WiFi 5 & WiFi 6 & WiFi 7 & Phòng\\\midrule
+$-64$ & $-56$ & $-61$ & $-66$ & $-71$ & $-82$ & $-81$ & 1\\
+$-42$ & $-53$ & $-62$ & $-38$ & $-66$ & $-65$ & $-69$ & 2\\
+$-48$ & $-54$ & $-50$ & $-49$ & $-61$ & $-81$ & $-84$ & 3\\
+$-58$ & $-56$ & $-47$ & $-62$ & $-36$ & $-85$ & $-84$ & 4\\\bottomrule
+\end{tabular}\end{table}
+Dữ liệu không có thời gian đo, vị trí đứng trong phòng hay tên bộ phát, nên trong báo cáo các sóng được gọi theo số thứ tự cột.
+
+\section{Chia tập dữ liệu}
+Dữ liệu được chia ngẫu nhiên thành Train, Validation và Test theo tỷ lệ 60/20/20, giữ đều số mẫu của bốn phòng ở mỗi tập (Hình~\ref{fig:chiatap}). Phép chia dùng seed cố định bằng 0 và được lưu trong \code{chia\_tap.csv}. Ở mỗi tập, lớp 1 (Phòng 1) chiếm 25\%.
+\begin{figure}[H]\centering\includegraphics[width=.95\textwidth]{chia_tap}
+\caption{Số mẫu của bốn phòng trong ba tập dữ liệu.}\label{fig:chiatap}\end{figure}
+Vì số đo là số nguyên, 2.000 mẫu chỉ có 725 cặp giá trị (WiFi 1, WiFi 5) khác nhau, nên nhiều mẫu Test có cặp giá trị đã xuất hiện trong Train. Ảnh hưởng của điều này được kiểm tra riêng ở mục~\ref{sec:cap}.
+
+\section{Đặc điểm của bảy sóng WiFi}
+Hình~\ref{fig:hop} so sánh phân bố của từng sóng theo phòng. WiFi 1 và WiFi 4 mạnh nhất ở Phòng 2, WiFi 5 mạnh nhất ở Phòng 4, còn WiFi 2 gần như giống nhau ở cả bốn phòng. Hình~\ref{fig:tuongquan} cho thấy WiFi 1 và WiFi 4 tương quan rất mạnh (0,93), nên dùng cả hai sẽ ít bổ sung thông tin. WiFi 1 và WiFi 5 chỉ tương quan yếu ($-0{,}24$).
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{hop_7_song}
+\caption{Phân bố cường độ của bảy sóng WiFi theo phòng trên tập Train.}\label{fig:hop}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.58\textwidth]{tuong_quan}
+\caption{Ma trận tương quan giữa bảy sóng WiFi trên tập Train.}\label{fig:tuongquan}\end{figure}
+
+\section{Chọn phòng cần nhận biết và hai đầu vào}
+Kiến trúc có hai bộ nhân nên cần chọn hai trong bảy sóng. Việc chọn chỉ dùng tập Train. Với mỗi phòng và mỗi cặp sóng, một bộ phân loại tuyến tính (hồi quy logistic, có cân bằng lớp) được chấm bằng kiểm định chéo 5 phần theo balanced accuracy, kết quả ở Hình~\ref{fig:chon}.
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{chon_cap_song}
+\caption[Chọn cặp sóng và phòng cần nhận biết]{Balanced accuracy khi kiểm định chéo trên Train: (a) mọi cặp sóng cho bài toán Phòng 1, ô trên đường chéo là dùng một sóng; (b) kết quả tốt nhất của từng phòng.}\label{fig:chon}\end{figure}
+Phòng 1 là trường hợp cần đến hai đầu vào rõ nhất, vì một sóng tốt nhất chỉ đạt 83,4\% còn cặp WiFi 1 và WiFi 5 đạt 98,7\%. Phòng 2 và Phòng 4 gần như chỉ cần một sóng (94,9\% và 98,8\%) nên không cho thấy tác dụng của phép cộng có trọng số. Phòng 3 nằm giữa các phòng khác, không tách được bằng một đường thẳng, cặp tốt nhất cũng chỉ đạt 73,0\%. Do đó đề tài chọn bài toán ``Phòng 1 với các phòng còn lại'' với hai đầu vào WiFi 1 và WiFi 5. Hình~\ref{fig:phanbo} cho thấy nếu xét riêng từng sóng thì hai lớp chồng lấn nhiều.
+\begin{figure}[H]\centering\includegraphics[width=.95\textwidth]{phan_bo_hai_song}
+\caption{Phân bố của hai đầu vào theo lớp trên tập Train.}\label{fig:phanbo}\end{figure}
+\begin{table}[H]\centering
+\caption{Trung bình $\pm$ độ lệch chuẩn của hai đầu vào trên Train (dBm)}\label{tab:tbphong}
+\begin{tabular}{crrl}\toprule
+Phòng & WiFi 1 & WiFi 5 & Nhận xét\\\midrule
+1 & $-62{,}43\pm3{,}42$ & $-70{,}01\pm4{,}47$ & Cả hai sóng cùng yếu\\
+2 & $-36{,}99\pm8{,}89$ & $-67{,}25\pm4{,}95$ & WiFi 1 mạnh\\
+3 & $-49{,}52\pm2{,}56$ & $-63{,}29\pm3{,}69$ & Cả hai ở mức trung gian\\
+4 & $-60{,}12\pm2{,}97$ & $-49{,}29\pm3{,}55$ & WiFi 5 mạnh\\\bottomrule
+\end{tabular}\end{table}
+
+\section{Chuỗi xử lý từ số đo đến nhãn}
+Một lần đo đi qua bốn phép biến đổi, trong đó hai phép cuối do FPGA thực hiện:
+\begin{equation}
+\underbrace{(r_1,r_2)}_{\text{dBm}}\xrightarrow{\ \mu,\sigma\ \text{Train}\ }\underbrace{(z_1,z_2)}_{\text{float}}\xrightarrow{\ Q_{8.8}\ }\underbrace{(X_1,X_2)}_{\text{int16}}\xrightarrow[W_1,W_2,B\in\text{int16}]{\text{RTL}}\underbrace{\sint}_{\text{int34}}\xrightarrow{\sint>0}\underbrace{\hat y}_{\text{1 bit}}.
+\end{equation}
+Công việc ở từng công đoạn được ghi ở Bảng~\ref{tab:vaitro}, còn tham số chuẩn hóa ở Bảng~\ref{tab:scaler}.
+\begin{table}[H]\centering
+\caption{Vai trò và kiểu dữ liệu tại từng công đoạn}\label{tab:vaitro}
+\begin{tabularx}{\textwidth}{l l X}\toprule
+Công đoạn & Đầu vào $\to$ đầu ra & Nội dung\\\midrule
+Chuẩn hóa (PC) & dBm $\to\mathbb R^2$ & $z_j=(r_j-\mu_j)/\sigma_j$\\
+Lượng tử hóa (PC) & $\mathbb R^2\to\text{int16}^2$ & $X_j=\rint(256z_j)$, kiểm tra tràn\\
+Cấu hình mô hình (PC) & $\mathbb R^3\to\text{int16}^3$ & $W_j=\rint(256w_j)$, $B=\rint(256b)$\\
+Datapath (FPGA) & 5 từ 16 bit $\to$ 34 bit & $\sint=X_1W_1+X_2W_2+256B$\\
+Bộ quyết định (FPGA) & 34 bit $\to$ 1 bit & $\hat y=1$ khi $\sint>0$\\\bottomrule
+\end{tabularx}\end{table}
+\begin{table}[H]\centering
+\caption{Tham số chuẩn hóa tính từ 1.200 mẫu Train}\label{tab:scaler}
+\begin{tabular}{lrr}\toprule
+Đầu vào & Trung bình $\mu$ (dBm) & Độ lệch chuẩn $\sigma$ (dBm)\\\midrule
+$x_1$ (WiFi 1) & $-52{,}2650000$ & 11,3062567\\ $x_2$ (WiFi 5) & $-62{,}4608333$ & 9,0058388\\\bottomrule
+\end{tabular}\end{table}
+
+\section{Huấn luyện và chọn checkpoint}
+Cấu hình huấn luyện được liệt kê ở Bảng~\ref{tab:cauhinh}; phần chính của mã nguồn được trích ở Phụ lục~\ref{ch:phuluc}.
+\begin{table}[H]\centering
+\caption{Cấu hình huấn luyện}\label{tab:cauhinh}
+\begin{tabularx}{\textwidth}{l X}\toprule
+Cấu hình & Giá trị\\\midrule
+Mô hình & \code{sklearn.linear\_model.Perceptron}, scikit-learn 1.9.1\\
+Đầu vào / đầu ra & 2 (WiFi 1, WiFi 5) / 1 neuron, không có tầng ẩn\\
+Khởi tạo & Trọng số và bias bằng 0\\
+Tốc độ học & \code{eta0 = 0.1}\\
+Seed / trộn mẫu & \code{93} / \code{shuffle=True}, cùng một thứ tự ở mọi epoch\\
+Số epoch tối đa / được chọn & 120 / 6\\
+Tiêu chí chọn & Balanced accuracy trên Validation, F1, epoch sớm hơn\\\bottomrule
+\end{tabularx}\end{table}
+Hình~\ref{fig:hoc} cho thấy số mẫu sai giảm nhanh trong vài epoch đầu. Từ epoch 6 trở đi, kết quả lặp lại theo chu kỳ 4 epoch. Nguyên nhân là dữ liệu không tách tuyến tính hoàn toàn nên lúc nào cũng còn mẫu làm trọng số thay đổi, mà thứ tự mẫu ở mọi epoch lại giống nhau. Khi trọng số trở về một giá trị cũ thì quá trình lặp lại từ đó, thể hiện rõ trên Hình~\ref{fig:trongso}. Vì thế huấn luyện thêm epoch cũng không cải thiện được kết quả.
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{hoc_theo_epoch}
+\caption{Balanced accuracy và số mẫu phân loại sai trên Train (1.200 mẫu) và Validation (400 mẫu) theo epoch.}\label{fig:hoc}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.85\textwidth]{trong_so_epoch}
+\caption{Hai trọng số và bias theo epoch.}\label{fig:trongso}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.66\textwidth]{bien_qua_epoch}
+\caption{Đường quyết định dịch chuyển trong các epoch đầu, vẽ trên dữ liệu Train.}\label{fig:bienepoch}\end{figure}
+Trong các epoch đầu, đường quyết định xoay dần về vị trí giữa vùng Phòng 1 và ba phòng còn lại (Hình~\ref{fig:bienepoch}).
+
+\section{Trọng số và chuyển đổi sang Q8.8}
+Bảng~\ref{tab:trongso} liệt kê tham số float của epoch được chọn và số nguyên nạp vào FPGA.
+\begin{table}[H]\centering
+\caption{Tham số của mô hình được chọn (seed 93, epoch 6)}\label{tab:trongso}
+\begin{tabular}{lrrl}\toprule
+Tham số & Float & Số nguyên Q8.8 & HEX 16 bit\\\midrule
+$w_1$ (WiFi 1) & $-0{,}7434821$ & $-190$ & \code{FF42}\\
+$w_2$ (WiFi 5) & $-0{,}4202089$ & $-108$ & \code{FF94}\\
+$b$ & $-0{,}4000000$ & $-102$ & \code{FF9A}\\\bottomrule
+\end{tabular}\end{table}
+Phương trình được phần cứng thực hiện là
+\begin{equation}\label{eq:hw}\boxed{\sint=-190X_1-108X_2-102\cdot256=-190X_1-108X_2-26112.}\end{equation}
+Cả hai trọng số đều âm, nghĩa là sóng càng yếu thì score càng lớn, đúng với đặc điểm của Phòng 1 ở Bảng~\ref{tab:tbphong}. Thay tham số float vào \eqref{eq:vatly}, điều kiện để kết luận ``Phòng 1'' viết theo dBm là
+\begin{equation}r_1+0{,}710\,r_2<-102{,}7.\end{equation}
+
+\section{Kết quả trên ba tập}
+Bảng~\ref{tab:ketqua} và Hình~\ref{fig:chiso} tổng hợp kết quả của mô hình Q8.8. Mô hình float cho nhãn giống hệt mô hình Q8.8 trên tập Test, và có cùng ma trận nhầm lẫn trên Train và Validation.
+\begin{table}[H]\centering
+\caption{Kết quả của mô hình Q8.8}\label{tab:ketqua}
+\begin{tabular}{lrrrrrrr}\toprule
+Tập & Số mẫu & Accuracy & Balanced acc. & Precision & Recall & F1 & Số lỗi\\\midrule
+Train & 1.200 & 98,83\% & 99,00\% & 96,13\% & 99,33\% & 97,70\% & 14\\
+Validation & 400 & 97,00\% & 97,00\% & 91,51\% & 97,00\% & 94,17\% & 12\\
+Test & 400 & 98,00\% & 98,33\% & 93,40\% & 99,00\% & 96,12\% & 8\\\bottomrule
+\end{tabular}\end{table}
+\begin{figure}[H]\centering\includegraphics[width=.92\textwidth]{chi_so_ba_tap}
+\caption{Các chỉ số của mô hình Q8.8 trên ba tập (trục tung bắt đầu từ 85\%).}\label{fig:chiso}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{ma_tran_nham_lan}
+\caption{Ma trận nhầm lẫn của mô hình Q8.8.}\label{fig:cm}\end{figure}
+Trên Test, mô hình bỏ sót 1 trong 100 mẫu Phòng 1 và nhận nhầm 7 trong 300 mẫu phòng khác (Hình~\ref{fig:cm}). Kết quả Test nằm giữa Train và Validation nên không có dấu hiệu quá khớp rõ rệt.
+
+\subsection{Vị trí các mẫu sai}
+Hình~\ref{fig:ranhgioi} vẽ toàn bộ tập Test cùng đường quyết định. Các mẫu sai đều nằm gần đường này hoặc trong vùng chồng lấn.
+\begin{figure}[H]\centering\includegraphics[width=.78\textwidth]{ranh_gioi_test}
+\caption{Tập Test, đường quyết định Float và Q8.8, và tám mẫu phân loại sai. Hai đường gần như trùng nhau; một số mẫu sai có cùng tọa độ.}\label{fig:ranhgioi}\end{figure}
+\begin{table}[H]\centering
+\caption{Tám mẫu Test bị phân loại sai}\label{tab:mausai}
+\begin{tabular}{rrrcccr}\toprule
+Dòng trong tệp & WiFi 1 & WiFi 5 & Phòng thật & Nhãn & Pred & Score thực\\\midrule
+483 & $-55$ & $-64$ & 1 & 1 & 0 & $-0{,}146$\\
+1206 & $-55$ & $-70$ & 3 & 0 & 1 & 0,134\\
+1207 & $-55$ & $-70$ & 3 & 0 & 1 & 0,134\\
+1595 & $-66$ & $-52$ & 4 & 0 & 1 & 0,014\\
+1621 & $-66$ & $-59$ & 4 & 0 & 1 & 0,342\\
+1644 & $-67$ & $-51$ & 4 & 0 & 1 & 0,033\\
+1651 & $-69$ & $-48$ & 4 & 0 & 1 & 0,023\\
+1678 & $-69$ & $-48$ & 4 & 0 & 1 & 0,023\\\bottomrule
+\end{tabular}\end{table}
+Năm trong bảy mẫu nhận nhầm thuộc Phòng 4, là các lần đo có WiFi 1 yếu hơn bình thường (Bảng~\ref{tab:mausai}). Hai mẫu còn lại thuộc Phòng 3, có cùng cặp giá trị và nằm trong vùng của Phòng 1. Tỷ lệ lỗi giảm nhanh khi $|$score$|$ tăng: 7 trong 8 lỗi nằm trong 10\% số mẫu gần ngưỡng nhất, và không có lỗi nào ở một nửa số mẫu xa ngưỡng hơn (Hình~\ref{fig:khoangcach}).
+\begin{figure}[H]\centering\includegraphics[width=.7\textwidth]{loi_theo_khoang_cach}
+\caption{Tỷ lệ lỗi trên Test theo $|$score$|$; các khoảng chia theo phân vị 10\%, 25\% và 50\%.}\label{fig:khoangcach}\end{figure}
+
+\subsection{Phân bố score và lựa chọn ngưỡng}
+Score của hai lớp tách khá rõ quanh 0 (Hình~\ref{fig:score}). Khi dịch ngưỡng, recall và specificity thay đổi ngược chiều, và tại ngưỡng 0 cả hai đều trên 97\% (Hình~\ref{fig:nguong}). Ngưỡng 0 được giữ nguyên vì phần cứng chỉ cần xét dấu, còn mọi độ dịch đã nằm trong bias.
+\begin{figure}[H]\centering\includegraphics[width=.85\textwidth]{phan_bo_score}
+\caption{Phân bố score Q8.8 của hai lớp trên Test.}\label{fig:score}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=.85\textwidth]{quet_nguong}
+\caption{Recall và specificity trên Test khi thay đổi ngưỡng so sánh.}\label{fig:nguong}\end{figure}
+
+\subsection{Mẫu có cặp giá trị đã xuất hiện trong Train}\label{sec:cap}
+Tập Test được tách thành hai nhóm: cặp (WiFi 1, WiFi 5) đã có và chưa có trong Train.
+\begin{table}[H]\centering
+\caption{Accuracy trên Test theo việc cặp (WiFi 1, WiFi 5) đã có trong Train hay chưa}\label{tab:cap}
+\begin{tabular}{lrrr}\toprule
+Nhóm mẫu Test & Số mẫu & Số lỗi & Accuracy\\\midrule
+Cặp giá trị đã có trong Train & 292 & 3 & 98,97\%\\
+Cặp giá trị chưa có trong Train & 108 & 5 & 95,37\%\\\bottomrule
+\end{tabular}\end{table}
+Với các cặp giá trị hoàn toàn mới, accuracy là 95,37\% (Bảng~\ref{tab:cap}). Các cặp này thường nằm ở rìa các cụm, nơi khó phân loại hơn. Vì thế con số 98,00\% ứng với dữ liệu được đo cùng điều kiện với Train, nếu đo đợt khác thì kết quả có thể thấp hơn.
+
+\subsection{Sai số lượng tử hóa}\label{sec:saiso}
+Score của hai mô hình được so sánh trên từng mẫu Test sau khi đổi về cùng đơn vị thực.
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{sai_so_luong_tu}
+\caption{Sai khác giữa score Q8.8 và score Float trên 400 mẫu Test.}\label{fig:saiso}\end{figure}
+Sai khác lớn nhất là 0,00995 và trung bình tuyệt đối là 0,00244, luôn nằm trong chặn lý thuyết $E(\bm x,\bm w)$ ở \eqref{eq:chanE} (Hình~\ref{fig:saiso}). Không mẫu Test nào có score float đủ gần 0 để bị đổi nhãn.
+
+\section{Khảo sát vai trò của từng đầu vào}
+Quy trình huấn luyện, chọn epoch và lượng tử hóa được lặp lại với 100 seed (0 đến 99) cho ba bộ đầu vào. Trọng số khởi tạo bằng 0 nên seed chỉ ảnh hưởng đến thứ tự trộn mẫu.
+\begin{table}[H]\centering
+\caption{Accuracy Q8.8 trên Test với 100 seed (\%)}\label{tab:dactrung}
+\setlength{\tabcolsep}{4.5pt}\begin{tabular}{lrrrrrr}\toprule
+Đầu vào & TB & Độ lệch chuẩn & Trung vị & Nhỏ nhất & Lớn nhất & Bal. acc. (TB)\\\midrule
+Chỉ WiFi 1 & 78,20 & 3,99 & 76,88 & 71,00 & 84,75 & 72,03\\
+Chỉ WiFi 5 & 73,72 & 5,98 & 76,25 & 50,75 & 80,00 & 65,48\\
+WiFi 1 + WiFi 5 & 97,94 & 0,51 & 97,75 & 96,50 & 99,00 & 97,50\\\bottomrule
+\end{tabular}\end{table}
+\begin{figure}[H]\centering\includegraphics[width=.92\textwidth]{so_dac_trung}
+\caption{Accuracy trên Test của ba bộ đầu vào, mỗi chấm là một seed.}\label{fig:dactrung}\end{figure}
+Dùng riêng một sóng chỉ xấp xỉ mức 75\% của bộ phân loại luôn đoán ``phòng khác''. Khi dùng cả hai, accuracy trung bình tăng khoảng 20 điểm phần trăm và độ phân tán giảm mạnh (Bảng~\ref{tab:dactrung}, Hình~\ref{fig:dactrung}). Như vậy cả hai bộ nhân trong mạch đều cần thiết.
+
+\section{Khảo sát ảnh hưởng của seed và cách chia dữ liệu}\label{sec:seed}
+Accuracy của một lần chạy còn phụ thuộc vào thứ tự mẫu và cách chia tập, nên phần này thay đổi cả hai yếu tố để kiểm tra.
+\begin{figure}[H]\centering\includegraphics[width=.95\textwidth]{khao_sat_seed}
+\caption{Phân bố accuracy Q8.8 của mô hình hai đầu vào trên 100 seed.}\label{fig:seed}\end{figure}
+Trên 100 seed, accuracy Test nằm trong khoảng 96,50\% đến 99,00\% (Hình~\ref{fig:seed}). Kết quả 98,00\% của seed 93 gần với giá trị trung bình 97,94\%, tức không phải do chọn được seed may mắn.
+
+Để kiểm tra sự phụ thuộc vào cách chia tập, toàn bộ quy trình được lặp lại với 30 cách chia 60/20/20 khác nhau, giữ seed trộn mẫu là 93. Bảng~\ref{tab:mohinh} và Hình~\ref{fig:mohinh} so sánh Perceptron với một số mô hình khác trên cùng các cách chia này.
+\begin{table}[H]\centering
+\caption{Accuracy trên Test của các mô hình với 30 cách chia dữ liệu (\%)}\label{tab:mohinh}
+\begin{tabular}{lrrrr}\toprule
+Mô hình & Trung bình & Độ lệch chuẩn & Nhỏ nhất & Lớn nhất\\\midrule
+Luôn đoán ``phòng khác'' & 75,00 & 0,00 & 75,00 & 75,00\\
+Perceptron, chỉ WiFi 1 & 77,88 & 3,17 & 71,25 & 84,25\\
+Perceptron, chỉ WiFi 5 & 73,12 & 5,63 & 62,25 & 80,00\\
+Perceptron Q8.8, 2 sóng (đề tài) & 97,03 & 1,12 & 94,25 & 99,25\\
+Hồi quy logistic, 2 sóng & 97,60 & 0,60 & 96,00 & 98,50\\
+SVM tuyến tính, 2 sóng & 97,75 & 0,58 & 96,25 & 98,75\\
+SVM nhân RBF, 2 sóng & 99,17 & 0,45 & 98,25 & 100,00\\
+k-NN ($k=5$), 2 sóng & 99,30 & 0,40 & 98,50 & 99,75\\
+Perceptron Q8.8, 7 sóng & 99,13 & 0,53 & 97,50 & 100,00\\\bottomrule
+\end{tabular}\end{table}
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{so_mo_hinh}
+\caption{So sánh các mô hình trên 30 cách chia dữ liệu.}\label{fig:mohinh}\end{figure}
+Từ kết quả trên có thể thấy:
+\begin{itemize}
+\item Perceptron thấp hơn hai mô hình tuyến tính khác dưới 1 điểm phần trăm, nhưng dao động nhiều hơn vì thuật toán chỉ sửa trọng số khi gặp mẫu sai, không tìm đường có khoảng cách lớn đến hai lớp.
+\item Mô hình phi tuyến (RBF, k-NN) tốt hơn khoảng 2 điểm phần trăm, đổi lại cần nhiều phép tính và bộ nhớ hơn đáng kể.
+\item Perceptron dùng cả bảy sóng đạt 99,13\%. Đây là hướng mở rộng phù hợp vì kiến trúc chỉ cần thêm bộ nhân và bộ cộng.
+\end{itemize}
+
+\section{Khảo sát tốc độ học và số bit}\label{sec:kseta}
+Hai tham số quyết định sai số fixed-point là độ lớn của trọng số, do tốc độ học quy định, và số bit phần lẻ. Cả hai được khảo sát trên Validation.
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{khao_sat_eta0}
+\caption{Ảnh hưởng của tốc độ học đến sai số lượng tử hóa, trung bình 100 seed trên Validation.}\label{fig:eta}\end{figure}
+Đúng như mục~\ref{sec:eta} đã nêu, accuracy float giống nhau với mọi $\eta_0$, còn sai số làm tròn trọng số giảm khi $\eta_0$ tăng (Hình~\ref{fig:eta}). Với $\eta_0=0{,}001$, trọng số Q8.8 chỉ còn khoảng 2 đơn vị nguyên và trung bình 6,7 trong 400 mẫu bị đổi nhãn. Với $\eta_0=0{,}1$, sai số trọng số là 0,21\% và trung bình chỉ 0,08 mẫu đổi nhãn. Giá trị lớn hơn không cải thiện thêm đáng kể, trong khi trọng số lớn làm giảm khoảng dự phòng trước khi tràn 16 bit. Vì thế đề tài chọn $\eta_0=0{,}1$.
+\begin{figure}[H]\centering\includegraphics[width=.85\textwidth]{khao_sat_so_bit}
+\caption{Accuracy trên Validation theo số bit phần lẻ (100 seed), áp dụng cho cả đầu vào, trọng số và bias.}\label{fig:sobit}\end{figure}
+Hình~\ref{fig:sobit} cho thấy accuracy trung bình ổn định từ khoảng 6 bit phần lẻ. Dưới 2 bit, kết quả giảm rõ và dao động mạnh giữa các seed. Như vậy Q8.8 còn dư hai bit phần lẻ so với mức cần, và toán hạng 16 bit cũng vừa với bộ nhân 25$\times$18 bit của DSP48E1.
+
+\section{Khảo sát độ bền với sai lệch khi đo}\label{sec:doben}
+RSSI thay đổi theo thiết bị, hướng cầm máy và vật cản. Hai thí nghiệm được thực hiện bằng cách cộng thêm sai lệch giả lập vào tập Test, giữ nguyên mô hình: (a) nhiễu Gauss độc lập ở từng sóng, lặp 200 lần cho mỗi mức; (b) độ lệch chung cho cả hai sóng, tương ứng một điện thoại đo cao hơn hoặc thấp hơn máy dùng khi thu dữ liệu.
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{do_ben}
+\caption{Kết quả trên Test khi cộng sai lệch giả lập vào RSSI.}\label{fig:doben}\end{figure}
+Accuracy giảm từ từ khi có nhiễu ngẫu nhiên: còn 96,6\% ở 2 dB và 89,4\% ở 5 dB. Mô hình nhạy hơn nhiều với độ lệch chung (Hình~\ref{fig:doben}). Khi máy đo thấp hơn 5 dB, nhiều mẫu phòng khác bị nhận nhầm thành Phòng 1 và accuracy còn 68,5\%; khi đo cao hơn 5 dB, recall còn 57\%. Nguyên nhân là cả hai trọng số cùng dấu, nên độ lệch chung được cộng dồn vào score. Vì vậy nếu dùng điện thoại khác thì cần hiệu chỉnh lại $\mu_1,\mu_2$ trước khi suy luận.

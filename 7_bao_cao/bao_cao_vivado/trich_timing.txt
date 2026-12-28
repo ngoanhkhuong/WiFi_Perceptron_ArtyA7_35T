@@ -1,0 +1,34 @@
+| Tool Version : Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
+| Date         : Fri Dec 25 16:53:42 2026
+| Design       : top_vio
+| Device       : 7a35ti-csg324
+| Design State : Routed
+
+Design Timing Summary
+  WNS(ns)                    3.757
+  TNS(ns)                    0.000
+  TNS Failing Endpoints          0
+  TNS Total Endpoints         2738
+  WHS(ns)                    0.049
+  THS(ns)                    0.000
+  THS Failing Endpoints          0
+  THS Total Endpoints         2722
+  WPWS(ns)                   3.750
+  TPWS(ns)                   0.000
+  TPWS Failing Endpoints         0
+  TPWS Total Endpoints        1495
+
+All user specified timing constraints are met.
+
+Slack (MET) :             3.757ns  (required time - arrival time)
+  Source:                 u_core/score_next/CLK
+                            (rising edge-triggered cell DSP48E1 clocked by sys_clk_pin  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_core/pred_reg/D
+                            (rising edge-triggered cell FDRE clocked by sys_clk_pin  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             sys_clk_pin
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (sys_clk_pin rise@10.000ns - sys_clk_pin rise@0.000ns)
+  Data Path Delay:        6.138ns  (logic 4.686ns (76.340%)  route 1.452ns (23.660%))
+  Logic Levels:           10  (CARRY4=9 LUT2=1)
+  Clock Path Skew:        -0.116ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    4.826ns = ( 14.826 - 10.000 )
