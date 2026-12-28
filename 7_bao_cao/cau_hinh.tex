@@ -68,10 +68,10 @@
 \makeatother
 
 % ---- Thuật toán ----
-\usepackage{algorithm,algpseudocode}
+\floatstyle{ruled}
+\newfloat{algorithm}{htbp}{loa}
 \floatname{algorithm}{Thuật toán}
-\algrenewcommand\algorithmicrequire{\textbf{Đầu vào:}}
-\algrenewcommand\algorithmicensure{\textbf{Đầu ra:}}
+\floatstyle{plain}
 
 \lstset{basicstyle=\ttfamily\footnotesize,frame=single,rulecolor=\color{black!30},
   breaklines=true,columns=fullflexible,keepspaces=true,captionpos=t,

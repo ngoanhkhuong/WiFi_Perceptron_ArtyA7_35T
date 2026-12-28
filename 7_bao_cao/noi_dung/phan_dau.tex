@@ -18,9 +18,9 @@ Do thời gian và kinh nghiệm còn hạn chế, báo cáo khó tránh khỏi 
 
 \chapter*{TÓM TẮT ĐỀ TÀI}
 \addcontentsline{toc}{chapter}{TÓM TẮT ĐỀ TÀI}
-Đề tài thiết kế bộ phân loại tuyến tính hai lớp dùng một neuron Perceptron, tính bằng số fixed-point Q8.8 có dấu và chạy trên FPGA Arty A7-35T. Bài toán được chọn là nhận biết một điện thoại có đang ở Phòng 1 hay không dựa vào cường độ sóng của hai bộ phát WiFi. Dữ liệu lấy từ bộ Wireless Indoor Localization của UCI, gồm 2.000 lần đo tại bốn phòng, chia thành 1.200 mẫu Train, 400 mẫu Validation và 400 mẫu Test.
+Đề tài thiết kế bộ phân loại nhị phân tuyến tính sử dụng một neuron Perceptron, với toán hạng fixed-point Q8.8 có dấu trên FPGA Arty A7-35T. Bài toán là nhận biết Phòng 1 so với ba phòng còn lại dựa trên hai đặc trưng cường độ tín hiệu WiFi (RSSI). Bộ dữ liệu Wireless Indoor Localization của UCI gồm 2.000 lần đo tại bốn phòng, chia thành 1.200 mẫu Train, 400 mẫu Validation và 400 mẫu Test.
 
-Mô hình được huấn luyện bằng Python và cho trọng số nguyên $(W_1,W_2,B)=(-190,-108,-102)$. Trên tập Test, mô hình Q8.8 đạt accuracy 98,00\% và recall 99,00\%, cho cùng nhãn với mô hình số thực ở cả 400 mẫu. Khi khảo sát 100 seed, nếu chỉ dùng một sóng thì accuracy trung bình là 78,20\% (WiFi 1) hoặc 73,72\% (WiFi 5), còn dùng cả hai sóng thì đạt 97,94\%.
+Mô hình được huấn luyện bằng Python, với trọng số và bias lượng tử hóa thành $(W_1,W_2,B)=(-190,-108,-102)$. Trên tập Test, mô hình Q8.8 đạt accuracy 98,00\% và recall 99,00\%, cho cùng nhãn với mô hình số thực ở cả 400 mẫu. Trong khảo sát 100 seed trộn mẫu, accuracy Test trung bình khi dùng riêng WiFi 1 và WiFi 5 lần lượt là 78,20\% và 73,72\%; khi kết hợp hai sóng, giá trị này đạt 97,94\%.
 
 Lõi Verilog gồm ba tầng pipeline, có hai phép nhân $16\times16$ bit có dấu, cộng bias và so sánh score 34 bit với 0. Kết quả mô phỏng trùng với Python ở cả 400 mẫu Test, cả khi nạp từng mẫu lẫn khi nạp liên tiếp mỗi chu kỳ một mẫu. Sau triển khai, thiết kế \code{top\_vio} đạt timing ở 100 MHz với WNS +3,757 ns, dùng 766 LUT, 1.443 FF và 2 DSP48E1. Trên board, năm phép thử nhập qua VIO (hai mẫu Test và ba vector sát ngưỡng) cho kết quả đúng như tính trước, và cả 400 mẫu Test đều có score, pred trùng với Python.
 

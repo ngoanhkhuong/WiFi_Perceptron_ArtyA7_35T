@@ -1,7 +1,7 @@
 % ===== CHƯƠNG 4 =====
 \chapter{THIẾT KẾ VÀ KIỂM CHỨNG HỆ THỐNG FPGA}\label{ch:fpga}
 \section{Yêu cầu chức năng}
-FPGA nhận năm toán hạng signed 16 bit $X_1,X_2,W_1,W_2,B$, tính score theo \eqref{eq:sint} và xuất \code{pred} $\in\{0,1\}$. Để phục vụ kiểm chứng, hệ thống xuất thêm score nguyên 34 bit và các tín hiệu bắt đầu/kết thúc. Trọng số là đầu vào chứ không cố định trong mạch, nên khi huấn luyện lại hoặc đổi bài toán thì không phải tổng hợp lại phần cứng. Luồng dữ liệu được thể hiện ở Hình~\ref{fig:luong}.
+FPGA nhận năm toán hạng signed 16 bit $X_1,X_2,W_1,W_2,B$, tính score theo \eqref{eq:sint} và xuất \code{pred} $\in\{0,1\}$. Để phục vụ kiểm chứng, hệ thống xuất thêm score nguyên 34 bit và tín hiệu bắt đầu/kết thúc. Trọng số là đầu vào của lõi, nên có thể thay tham số mà không tổng hợp lại RTL nếu giữ nguyên số đầu vào, định dạng và miền giá trị thiết kế. Luồng dữ liệu được thể hiện ở Hình~\ref{fig:luong}.
 \begin{figure}[H]\centering
 \begin{tikzpicture}[khoi/.append style={minimum width=32mm,minimum height=17mm}]
 \node[khoi](a){Số đo RSSI\\WiFi 1, WiFi 5\\(dBm)};
@@ -63,7 +63,7 @@ $N$ (chốt mẫu) & 5 từ 16 bit; cờ $v_0$ & Chốt năm đầu vào 16 bit,
 $N+1$ (tầng nhân) & Hai tích 32 bit; bias; $v_1$ & Tính hai tích signed từ dữ liệu chốt tại $N$: $p_{j,r}=x_{j,r}w_{j,r}$; chuyển tiếp bias và cờ $v_1\leftarrow v_0$.\\
 $N+2$ (tầng phân loại) & Score, pred, valid & Nếu $v_1=1$, cộng hai tích cùng $256b_{r1}$, chốt score/pred; valid $\leftarrow v_1$.\\\bottomrule
 \end{tabularx}\end{table}
-Từ cạnh nhận mẫu đến cạnh có kết quả hợp lệ là 2 chu kỳ clock, tức 20 ns ở 100 MHz (không tính thời gian truyền qua JTAG). Khi \code{start=1} liên tục, lõi nhận một mẫu mới mỗi chu kỳ, tương ứng thông lượng lý thuyết $100\times10^6$ mẫu/s. Tín hiệu \code{rst} là reset đồng bộ mức cao, xóa toàn bộ thanh ghi, cờ valid và đầu ra.
+Từ cạnh nhận mẫu đến cạnh có kết quả hợp lệ là 2 chu kỳ clock, tức 20 ns ở 100 MHz (không tính thời gian truyền qua JTAG). Khi \code{start=1} liên tục và đầu vào mới có sẵn tại mỗi cạnh clock, thông lượng lý thuyết của lõi là $100\times10^6$ mẫu/s. Đây không phải thông lượng qua JTAG/VIO. Tín hiệu \code{rst} là reset đồng bộ mức cao, xóa toàn bộ thanh ghi, cờ valid và đầu ra.
 
 \section{Cổng RTL và tầng quyết định}
 \begin{table}[H]\centering
@@ -200,7 +200,7 @@ Bias lệch một tầng pipeline & bỏ sót & phát hiện & bỏ sót\\
 Nhân nhầm $W_1$ cho $X_2$ & phát hiện & phát hiện & phát hiện\\
 START theo mức, không bắt cạnh & bỏ sót & bỏ sót & phát hiện\\\bottomrule
 \end{tabular}\end{table}
-Lỗi nào cũng bị ít nhất một testbench phát hiện, nhưng không testbench nào bắt được hết. Golden bỏ sót lỗi $S\ge0$ vì tập Test không có mẫu nào cho $S=0$, và bỏ sót lỗi lệch tầng của bias vì trọng số giữ nguyên trong suốt lúc chạy. Do đó cần giữ cả ba testbench.
+Mỗi lỗi trong bảy lỗi cài thử được ít nhất một testbench phát hiện, nhưng không testbench riêng lẻ nào phát hiện cả bảy lỗi. Golden bỏ sót lỗi $S\ge0$ vì tập Test không có mẫu nào cho $S=0$, và bỏ sót lỗi lệch tầng của bias vì trọng số giữ nguyên trong suốt lúc chạy. Các testbench kiểm tra những tình huống bổ sung cho nhau; kết quả không bảo đảm phát hiện mọi lỗi RTL có thể có.
 
 \section{Tổng hợp, định tuyến và timing}
 Trọng số được nhập khi chạy nên RTL, tệp XDC và cấu hình IP VIO không phụ thuộc vào dữ liệu huấn luyện. Thiết kế \code{top\_vio} được triển khai trên Vivado 2026.1 bằng kịch bản \code{2\_tao\_bitstream.tcl}.
@@ -259,7 +259,7 @@ DPOP-1 (DRC) & 1 & DSP ở đường \code{u\_core/score\_next} có \code{PREG=0
 PDCN-1569 (DRC) & 3 & Phương trình LUT thuộc \code{dbg\_hub}.\\
 RTSTAT-10 (DRC) & 1 & Một số net không có tải định tuyến trong \code{dbg\_hub}.\\\bottomrule
 \end{tabularx}\end{table}
-Phần lớn cảnh báo thuộc khối \code{dbg\_hub}. Hai cảnh báo liên quan đến thiết kế là DPOP-1 (gợi ý thêm thanh ghi đầu ra DSP) và CFGBVS-1 (thiếu khai báo điện áp cấu hình). Cả hai không ảnh hưởng đến việc tạo bitstream, cách xử lý được ghi ở phần hướng phát triển.
+Phần lớn cảnh báo thuộc khối \code{dbg\_hub}. Hai cảnh báo liên quan đến thiết kế là DPOP-1 (đề xuất thêm thanh ghi đầu ra DSP) và CFGBVS-1 (thiếu khai báo điện áp cấu hình). Cả hai ở mức Warning và quá trình tạo bitstream vẫn hoàn tất; kết quả này không thay thế việc đánh giá và xử lý cảnh báo.
 
 \subsection{Tạo bitstream}
 Vivado tạo bitstream thành công cho \code{xc7a35ticsg324-1L} (Hình~\ref{fig:bit}).
@@ -275,7 +275,7 @@ Kịch bản \code{3\_test\_board.tcl} đưa một xung RST vào lõi và nạp 
 \item Đặt START = 0.
 \item Ghi $X_1$, $X_2$ ở dạng signed.
 \item Tạo cạnh START $0\to1$.
-\item Đọc DONE, score và pred. VALID hiển thị 0 vì chỉ kéo dài 10 ns.
+\item Đọc DONE, score và pred. VALID có thể đã về 0 khi đọc VIO vì xung chỉ kéo dài 10 ns; DONE được giữ để thông báo kết quả.
 \end{enumerate}
 
 \subsection{Hai mẫu từ tập Test}
@@ -318,6 +318,6 @@ Cả năm phép thử trên board cho score và pred trùng với giá trị tha
 Kịch bản \code{3\_test\_board.tcl} tự nhập lần lượt 400 mẫu Test qua VIO, đọc score và pred, so với Python rồi ghi vào tệp \code{ket\_qua\_board.csv}. Cả 400/400 mẫu khớp ở cả score và pred. Tính theo pred đọc từ board, accuracy là 98,00\%, đúng bằng accuracy của mô hình Q8.8 trên PC (Hình~\ref{fig:board400}).
 \begin{figure}[H]\centering\includegraphics[width=.97\textwidth]{board_400_mau}
 \caption{Tcl Console sau khi chạy 400 mẫu Test trên board.}\label{fig:board400}\end{figure}
-Số liệu trong \code{ket\_qua\_board.csv} được vẽ lại ở Hình~\ref{fig:boardve}. Tám mẫu board phân loại sai so với nhãn thật đúng là tám mẫu đã liệt kê ở Bảng~\ref{tab:mausai}, đều nằm gần đường $S=0$. Ở hình bên phải, 400 điểm đều nằm trên đường $y=x$, nghĩa là score đọc từ board không lệch đơn vị nào so với Python.
+Hình~\ref{fig:boardve} biểu diễn nhãn và score của 400 mẫu đọc từ board, đối chiếu với nhãn thật và Python. Tám mẫu board phân loại sai so với nhãn thật là tám mẫu trong Bảng~\ref{tab:mausai}. Ở hình bên phải, 400 điểm nằm trên đường $y=x$: score đọc từ board không lệch đơn vị nào so với Python.
 \begin{figure}[H]\centering\includegraphics[width=\textwidth]{board_400}
 \caption[Kết quả 400 mẫu đọc từ board]{Kết quả 400 mẫu Test đọc từ board: (a) nhãn board trả về và đường $S=0$; (b) score đọc từ board so với score tính bằng Python.}\label{fig:boardve}\end{figure}

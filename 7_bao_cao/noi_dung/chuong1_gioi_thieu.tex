@@ -3,33 +3,33 @@
 \section{Bối cảnh và lý do lựa chọn}
 Bên trong tòa nhà, tín hiệu GPS thường yếu nên việc xác định vị trí phải dựa vào nguồn tín hiệu khác. Sóng WiFi có sẵn ở hầu hết văn phòng, và mỗi vị trí nhận được cường độ khác nhau từ từng bộ phát. Tập các cường độ này có thể dùng như một ``dấu vân tay'' để nhận ra căn phòng.
 
-Câu hỏi ``điện thoại có đang ở Phòng 1 hay không'' là một bài toán phân loại hai lớp. Perceptron một neuron chỉ cần một tổng có trọng số và một phép so sánh với ngưỡng nên đưa xuống mạch số khá thuận tiện. Vì mô hình nhỏ, phần lớn công việc của đề tài nằm ở thiết kế số: nhân số có dấu, căn dấu phẩy, mở rộng dấu và đồng bộ đường dữ liệu.
+Bài toán nhận biết Phòng 1 so với các phòng còn lại là bài toán phân loại nhị phân. Với hai đầu vào, một neuron Perceptron thực hiện hai phép nhân, cộng hai tích với bias và so sánh với ngưỡng. Cấu trúc này phù hợp để khảo sát số học fixed-point, mở rộng dấu, căn chỉnh dấu phẩy nhị phân và đồng bộ pipeline.
 
-Dữ liệu được chọn sao cho cả hai đầu vào của Perceptron đều có tác dụng. Chỉ dùng sóng WiFi 1 thì không tách được Phòng 1 với Phòng 4, chỉ dùng WiFi 5 thì không tách được Phòng 1 với Phòng 2, còn khi cộng hai sóng có trọng số thì tách được (Hình~\ref{fig:bonphong}).
+Trong tập dữ liệu khảo sát, RSSI của WiFi 1 tại Phòng 1 chồng lấn với Phòng 4; RSSI của WiFi 5 tại Phòng 1 chồng lấn với Phòng 2. Kết hợp hai đặc trưng giúp phân biệt Phòng 1 tốt hơn (Hình~\ref{fig:bonphong}).
 \begin{figure}[H]\centering\includegraphics[width=.6\textwidth]{bon_phong}
 \caption[Cường độ sóng WiFi 1 và WiFi 5 tại bốn phòng]{Cường độ sóng WiFi 1 và WiFi 5 tại bốn phòng (1.200 mẫu Train). Các điểm được xê dịch tối đa 0,35 dBm để dễ nhìn vì số đo là số nguyên.}\label{fig:bonphong}\end{figure}
 
 \section{Mục tiêu}
 \begin{enumerate}
 \item Xây dựng mô hình Perceptron nhị phân với hai đầu vào $x_1$ (WiFi 1), $x_2$ (WiFi 5) và một đầu ra $\hat y\in\{0,1\}$, trong đó $\hat y=1$ là Phòng 1.
-\item Huấn luyện trên tập Train, chọn epoch trên Validation và đánh giá một lần trên tập Test tách riêng.
+\item Huấn luyện trên Train, chọn epoch trên Validation, đánh giá mô hình được chọn trên Test tách riêng và khảo sát độ biến thiên của kết quả.
 \item Chuyển trọng số, bias và đầu vào sang Q8.8 signed 16 bit; đánh giá sai số do lượng tử hóa.
 \item Thiết kế RTL có pipeline và kiểm chứng bằng testbench so với phép tính số nguyên tham chiếu trên toàn bộ tập Test.
 \item Tổng hợp, định tuyến cho Arty A7-35T; đánh giá tài nguyên, timing và chạy suy luận trên board qua VIO.
 \end{enumerate}
 
 \section{Giới hạn phạm vi}
-Mạng có một neuron, không có tầng ẩn. Phần chuẩn hóa, huấn luyện và lượng tử hóa làm trên Python, còn FPGA chỉ thực hiện suy luận (inference). Giá trị đo được nhập vào board qua VIO; việc nối trực tiếp module WiFi với FPGA nằm ngoài phạm vi đề tài. Mô hình chỉ trả lời Phòng 1 hay phòng khác, không phân biệt các phòng 2, 3, 4 với nhau.
+Mạng có một neuron, không có tầng ẩn. Phần chuẩn hóa, huấn luyện và lượng tử hóa thực hiện trên PC bằng Python, còn FPGA chỉ thực hiện suy luận (inference). Giá trị RSSI sau chuẩn hóa và lượng tử hóa được nhập vào board qua VIO; việc nối trực tiếp module WiFi với FPGA nằm ngoài phạm vi đề tài. Mô hình chỉ phân biệt Phòng 1 với các phòng còn lại, không phân biệt riêng Phòng 2, 3 và 4.
 
 \section{Quy trình thực hiện}
 Mười bước của đề tài, từ dữ liệu đến thử nghiệm trên board, được tóm tắt ở Hình~\ref{fig:quytrinh}.
 \begin{figure}[H]\centering
 \begin{tikzpicture}[khoi/.append style={text width=58mm,minimum height=10.5mm}]
 \foreach \n/\x/\y/\t/\d in {1/0/0/{01. Dữ liệu UCI}/{2.000 lần đo, 7 sóng, 4 phòng},2/1/0/{02. Chia tập}/{Train 1.200; Validation 400; Test 400},3/1/1/{03. Chọn đầu vào}/{WiFi 1 và WiFi 5, xét trên Train},4/0/1/{04. Chuẩn hóa, huấn luyện}/{Perceptron float; chọn epoch},5/0/2/{05. Lượng tử hóa}/{Q8.8 signed 16 bit},6/1/2/{06. Đánh giá trên Test}/{Float và Q8.8; xuất vector},7/1/3/{07. Thiết kế RTL}/{Hai phép nhân; cộng bias; so ngưỡng},8/0/3/{08. Mô phỏng}/{Golden; Protocol; Wrapper},9/0/4/{09. Vivado}/{Synthesis; P\&R; timing; bitstream},10/1/4/{10. Thử nghiệm trên board}/{VIO: score, pred, valid, done}}
- \node[khoi](n\n)at(\x*76mm,-\y*14.5mm){\textbf{\t}\\\footnotesize\d};
+ \node[khoi](n\n)at(\x*76mm,-\y*12.5mm){\textbf{\t}\\\footnotesize\d};
 \foreach \a/\b in {1/2,2/3,3/4,4/5,5/6,6/7,7/8,8/9,9/10}\draw[mui](n\a)--(n\b);
 \end{tikzpicture}
 \caption{Quy trình xây dựng và kiểm chứng bộ phân loại Perceptron.}\label{fig:quytrinh}\end{figure}
 
 \section{Cấu trúc báo cáo}
-Chương~\ref{ch:coso} trình bày cơ sở toán học của Perceptron và số fixed-point. Chương~\ref{ch:dulieu} mô tả dữ liệu, huấn luyện và các khảo sát trên Python. Chương~\ref{ch:fpga} trình bày kiến trúc RTL, mô phỏng, kết quả Vivado và thử nghiệm trên board. Chương~\ref{ch:ketluan} nêu kết luận, hạn chế và hướng phát triển. Mã nguồn chính và trích báo cáo Vivado được đặt ở phụ lục.
+Chương~\ref{ch:coso} trình bày cơ sở lý thuyết; Chương~\ref{ch:dulieu} trình bày dữ liệu và huấn luyện; Chương~\ref{ch:fpga} trình bày thiết kế và kiểm chứng FPGA; Chương~\ref{ch:ketluan} nêu kết luận và hướng phát triển. Mã nguồn chính và báo cáo Vivado được trích ở phụ lục.

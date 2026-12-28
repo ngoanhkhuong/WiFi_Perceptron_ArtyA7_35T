@@ -49,7 +49,7 @@ Với mẫu thứ $i$, đầu vào sau chuẩn hóa là $\bm{z}_i=[z_{i1},z_{i2}
 \begin{equation}
 s_i=\bm\theta^T\bar{\bm z}_i=w_1z_{i1}+w_2z_{i2}+b,\qquad \hat y_i=\mathbb{I}(s_i>0).
 \end{equation}
-Độ lớn của score không mang ý nghĩa xác suất; nhãn chỉ phụ thuộc dấu của score.
+Score không biểu diễn xác suất; nhãn được xác định bởi phép so sánh nghiêm ngặt $s>0$, trong đó $s=0$ thuộc lớp 0.
 
 \subsection{Quy tắc sửa trọng số trên một mẫu}
 Thuật toán học Perceptron do Rosenblatt đề xuất \cite{rosenblatt}. Đổi nhãn về miền đối xứng $t_i=2y_i-1\in\{-1,+1\}$. Biên có dấu của mẫu $i$ là
@@ -65,7 +65,7 @@ Riêng trường hợp score đúng bằng 0, lúc suy luận đề tài lấy $
 \subsection{Vai trò của tốc độ học khi khởi tạo bằng 0}\label{sec:eta}
 Khi khởi tạo $\bm\theta^{(0)}=\bm 0$ và không có regularization, mọi bước cập nhật \eqref{eq:update} đều có dạng $\eta$ nhân với một vector không phụ thuộc $\eta$. Do đó
 \begin{equation}\bm\theta^{(k)}(\eta)=\eta\,\bm\theta^{(k)}(1),\end{equation}
-và dấu của $s_i$ không đổi khi thay $\eta$. Như vậy tốc độ học không làm đổi nhãn của mô hình float mà chỉ làm đổi độ lớn của trọng số. Với fixed-point thì độ lớn này đáng quan tâm, vì trọng số quá nhỏ chỉ chiếm vài mức lượng tử và bị làm tròn rất thô. Mục~\ref{sec:kseta} dùng tính chất này để chọn $\eta_0$ phù hợp với Q8.8.
+Trong điều kiện khởi tạo, thứ tự mẫu và quy tắc cập nhật nêu trên, thay đổi tốc độ học dương chỉ làm thay đổi thang tham số trong số học chính xác. Với fixed-point, trọng số quá nhỏ chỉ chiếm vài mức lượng tử và có thể chịu sai số làm tròn tương đối lớn. Mục~\ref{sec:kseta} khảo sát ảnh hưởng này để chọn $\eta_0$ phù hợp với Q8.8.
 
 \subsection{Huấn luyện nhiều epoch và chọn checkpoint}\label{sec:epoch}
 Đề tài sử dụng lớp \code{Perceptron} của scikit-learn \cite{sklearn} với $\eta_0=0{,}1$, không regularization, \code{shuffle=True} và \code{random\_state=93}. Mỗi epoch gọi \code{partial\_fit} một lần trên 1.200 mẫu Train. Do \code{random\_state} là số nguyên cố định, các epoch dùng cùng một thứ tự trộn mẫu. Với $e=1,\dots,120$, đặt
@@ -76,28 +76,28 @@ Nghĩa là ưu tiên balanced accuracy, sau đó đến F1, cuối cùng là epo
 Toàn bộ quy trình được tóm tắt ở Thuật toán~\ref{alg:train}.
 \begin{algorithm}[H]
 \caption{Huấn luyện Perceptron và chọn checkpoint}\label{alg:train}
-\begin{algorithmic}[1]
-\Require Train $\{(\bm z_i,y_i)\}$ và Validation đã chuẩn hóa; $\eta$; $E=120$
-\Ensure $(W_1,W_2,B)$ ở dạng Q8.8
-\State $\bm w\gets\bm0,\ b\gets0,\ (B^*,F^*)\gets(-\infty,-\infty)$
-\For{$e=1$ \textbf{to} $E$}
-  \For{mỗi mẫu $i$ của Train theo thứ tự đã trộn}
-    \State $t_i\gets2y_i-1$
-    \If{$t_i(\bm w^T\bm z_i+b)\le0$}
-      \State $\bm w\gets\bm w+\eta\,t_i\bm z_i;\quad b\gets b+\eta\,t_i$
-    \EndIf
-  \EndFor
-  \State Tính $(B_e,F_e)$ của $(\bm w,b)$ trên Validation
-  \If{$(B_e,F_e)>(B^*,F^*)$ theo thứ tự từ điển}
-    \State $(B^*,F^*)\gets(B_e,F_e);\quad(\bm w^*,b^*)\gets(\bm w,b)$
-  \EndIf
-\EndFor
-\State \Return $\rint(256\,\bm w^*),\ \rint(256\,b^*)$
-\end{algorithmic}
+\noindent\textbf{Đầu vào:} Train $\{(\bm z_i,y_i)\}$ và Validation đã chuẩn hóa; $\eta$; $E=120$\\
+\textbf{Đầu ra:} $(W_1,W_2,B)$ ở dạng Q8.8
+\begin{enumerate}[label=\arabic*:,leftmargin=2.2em,itemsep=0pt,topsep=2pt,parsep=0pt]
+\item $\bm w\gets\bm0,\ b\gets0,\ (B^*,F^*)\gets(-\infty,-\infty)$
+\item \textbf{for} $e=1$ \textbf{to} $E$ \textbf{do}
+\item \hspace*{1em}\textbf{for} mỗi mẫu $i$ của Train theo thứ tự đã trộn \textbf{do}
+\item \hspace*{2em}$t_i\gets2y_i-1$
+\item \hspace*{2em}\textbf{if} $t_i(\bm w^T\bm z_i+b)\le0$ \textbf{then}
+\item \hspace*{3em}$\bm w\gets\bm w+\eta\,t_i\bm z_i;\quad b\gets b+\eta\,t_i$
+\item \hspace*{2em}\textbf{end if}
+\item \hspace*{1em}\textbf{end for}
+\item \hspace*{1em}Tính $(B_e,F_e)$ của $(\bm w,b)$ trên Validation
+\item \hspace*{1em}\textbf{if} $(B_e,F_e)>(B^*,F^*)$ theo thứ tự từ điển \textbf{then}
+\item \hspace*{2em}$(B^*,F^*)\gets(B_e,F_e);\quad(\bm w^*,b^*)\gets(\bm w,b)$
+\item \hspace*{1em}\textbf{end if}
+\item \textbf{end for}
+\item \textbf{return} $\rint(256\,\bm w^*),\ \rint(256\,b^*)$
+\end{enumerate}
 \end{algorithm}
 
 \subsection{Điều kiện hội tụ}
-Nếu dữ liệu phân tách tuyến tính, tức tồn tại vector đơn vị $\bm u$ và $\gamma>0$ sao cho $t_i\bm u^T\bar{\bm z}_i\ge\gamma$ với mọi $i$, và $\|\bar{\bm z}_i\|_2\le R$, số lần cập nhật bị chặn bởi $M\le(R/\gamma)^2$. Dữ liệu WiFi có một số mẫu của phòng khác nằm lẫn trong vùng Phòng 1 nên không thỏa giả thiết này. Khi đó thuật toán không dừng lại ở một nghiệm, và cần quy tắc chọn epoch như ở mục~\ref{sec:epoch}.
+Nếu dữ liệu phân tách tuyến tính, tức tồn tại vector đơn vị $\bm u$ và $\gamma>0$ sao cho $t_i\bm u^T\bar{\bm z}_i\ge\gamma$ với mọi $i$, và $\|\bar{\bm z}_i\|_2\le R$, số lần cập nhật bị chặn bởi $M\le(R/\gamma)^2$. Các lớp của dữ liệu WiFi có vùng chồng lấn; không có căn cứ áp dụng bảo đảm hội tụ này. Khi không thỏa giả thiết phân tách, Perceptron có thể tiếp tục cập nhật tham số. Vì vậy đề tài giới hạn số epoch và chọn checkpoint theo mục~\ref{sec:epoch}.
 
 \section{Chuẩn hóa đặc trưng}\label{sec:chuanhoa}
 Trên tập Train $\mathcal T$, với mỗi đầu vào $j$ tính

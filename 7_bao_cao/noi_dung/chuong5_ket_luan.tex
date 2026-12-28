@@ -2,34 +2,37 @@
 \chapter{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}\label{ch:ketluan}
 \section{Kết quả đạt được}
 \begin{itemize}
-\item Perceptron một neuron nhận biết Phòng 1 từ hai sóng WiFi, đạt accuracy 98,00\% và recall 99,00\% trên 400 mẫu Test. Trung bình trên 100 seed là 97,94\%, trên 30 cách chia dữ liệu là 97,03\%.
-\item Nếu chỉ dùng một sóng thì accuracy trung bình là 78,20\% hoặc 73,72\%, nên bài toán cần cả hai đầu vào.
-\item Q8.8 cho cùng nhãn với float trên cả tập Test. Từ 6 bit phần lẻ trở lên là đủ, còn tốc độ học quyết định sai số làm tròn của trọng số.
-\item Trong mô phỏng, lõi khớp 400/400 mẫu Test và xử lý 400 mẫu liên tiếp trong 402 chu kỳ. Bảy lỗi cài thử đều bị ít nhất một trong ba testbench phát hiện.
-\item \code{top\_vio} đạt timing 100 MHz với WNS +3,757 ns và WHS +0,049 ns, dùng 766 LUT, 1.443 FF, 2 DSP, không dùng BRAM.
-\item Trên board, năm phép thử qua VIO (có ba trường hợp sát ngưỡng) và cả 400 mẫu Test đều cho kết quả trùng với Python.
+\item Mô hình Perceptron hai đầu vào đạt accuracy 98,00\% và recall 99,00\% trên 400 mẫu Test; accuracy trung bình trên 100 seed và 30 cách chia lần lượt là 97,94\% và 97,03\%.
+\item Accuracy Test trung bình trên 100 seed khi dùng riêng WiFi 1 và WiFi 5 lần lượt là 78,20\% và 73,72\%, thấp hơn khi dùng cả hai (97,94\%).
+\item Mô hình Q8.8 cho cùng nhãn với mô hình Float trên 400 mẫu Test. Trong khảo sát 100 seed trên Validation, accuracy trung bình ổn định từ khoảng 6 bit phần lẻ; thiết kế sử dụng 8 bit phần lẻ.
+\item Trong mô phỏng, score và pred khớp Python Q8.8 ở 400/400 mẫu Test; lõi xử lý 400 mẫu liên tiếp trong 402 chu kỳ. Cả bảy lỗi RTL cài thử được phát hiện bởi ít nhất một testbench.
+\item Thiết kế \code{top\_vio} đáp ứng ràng buộc timing 100 MHz với WNS +3,757 ns và WHS +0,049 ns; sử dụng 766 LUT, 1.443 FF, 2 DSP và không sử dụng BRAM sau Implementation.
+\item Trên board, score và pred của năm phép thử qua VIO (gồm ba vector sát ngưỡng) và 400 mẫu Test trùng với Python Q8.8.
 \end{itemize}
 
 \section{Hạn chế}
 \begin{enumerate}
-\item Dữ liệu chỉ có 2.000 mẫu từ một địa điểm và không có thời gian đo, nên chưa đánh giá được mô hình khi môi trường thay đổi theo thời gian.
-\item Mô hình nhạy với độ lệch chung của RSSI: khi giả lập máy đo thấp hơn 5 dB, accuracy còn 68,5\%. Cần hiệu chỉnh khi đổi điện thoại.
-\item Với cặp giá trị chưa có trong Train, accuracy là 95,37\%, thấp hơn mức chung.
-\item Đường biên tuyến tính chỉ phù hợp với Phòng 1, 2 và 4; Phòng 3 không tách được bằng hai sóng.
-\item Chuẩn hóa và lượng tử hóa vẫn thực hiện trên PC; hệ thống chưa nối với module WiFi.
-\item Thông lượng một mẫu mỗi chu kỳ mới được xác nhận bằng mô phỏng, chưa đo trên phần cứng; giao tiếp VIO chậm hơn tốc độ của lõi rất nhiều.
+\item Dữ liệu gồm 2.000 mẫu tại một địa điểm, không có thời gian đo; chưa đánh giá khả năng tổng quát hóa khi môi trường hoặc đợt đo thay đổi.
+\item Khi giả lập độ lệch RSSI chung $-5$ dB, accuracy còn 68,5\%. Chưa kiểm chứng độ nhạy và hiệu quả hiệu chỉnh trên các thiết bị thu khác nhau.
+\item Trong 400 mẫu Test, 292 mẫu có cặp đặc trưng đã xuất hiện trong Train; accuracy của 108 mẫu có cặp chưa xuất hiện là 95,37\%.
+\item Khảo sát chọn cặp đặc trưng chuẩn hóa trên toàn bộ Train, chưa chuẩn hóa riêng theo từng fold. Balanced accuracy cao nhất với Phòng 3 là 73,0\% trong các cặp và mô hình tuyến tính đã khảo sát.
+\item Chuẩn hóa và lượng tử hóa thực hiện trên PC; hệ thống chưa tích hợp trực tiếp module thu WiFi.
+\item Thông lượng một mẫu mỗi chu kỳ được kiểm chứng trong mô phỏng lõi; chưa đo thông lượng thực tế trên board qua VIO.
 \item Còn cảnh báo DRC về \code{CFGBVS}/\code{CONFIG\_VOLTAGE} và thanh ghi PREG của DSP.
 \end{enumerate}
 
 \section{Hướng phát triển}
 \begin{itemize}
+\item Khảo sát dữ liệu từ các lần đo độc lập và thiết bị thu khác; chuẩn hóa riêng trong từng fold huấn luyện khi kiểm định chéo.
 \item Mở rộng lõi lên bảy đầu vào; khảo sát trên phần mềm cho accuracy trung bình 99,13\%.
-\item Ghép bốn neuron ``một phòng với phần còn lại'' để nhận biết đủ bốn phòng.
+\item Khảo sát ghép bốn neuron phân loại một phòng với phần còn lại, kèm quy tắc chọn lớp khi các kết quả nhị phân xung đột.
 \item Đưa phép chuẩn hóa vào FPGA dưới dạng phép nhân và cộng fixed-point, để board nhận trực tiếp giá trị dBm.
 \item Nhận dữ liệu từ module WiFi qua UART thay cho VIO và đo thông lượng thực tế bằng ILA.
-\item Giảm độ nhạy với thiết bị, chẳng hạn tự ước lượng độ lệch RSSI hoặc dùng hiệu giữa các sóng.
+\item Khảo sát phương pháp giảm độ nhạy với sai lệch thiết bị, chẳng hạn ước lượng độ lệch RSSI hoặc dùng hiệu giữa các sóng.
 \item Thêm thanh ghi PREG và khai báo điện áp cấu hình, sau đó khảo sát tần số tối đa.
 \end{itemize}
 
 \section{Tổng kết}
-Đề tài đã làm đủ các bước từ dữ liệu đo, huấn luyện Perceptron, chuyển sang Q8.8, viết RTL đến chạy trên Arty A7-35T, và kết quả giữa Python, mô phỏng và board trùng nhau trên toàn bộ tập Test. Với dữ liệu gần tách được bằng một đường thẳng như ở đây, một neuron với hai phép nhân đã đủ dùng.
+Lõi suy luận Perceptron nhị phân với hai đầu vào Q8.8 được triển khai trên FPGA Arty A7-35T. Mô hình đạt accuracy 98,00\% trên tập Test gồm 400 mẫu. Score và pred của RTL trong mô phỏng và trên board trùng với Python Q8.8 trên các vector Test đã kiểm chứng. Thiết kế sử dụng pipeline ba tầng, hai DSP48E1 và đáp ứng ràng buộc timing 100 MHz với WNS +3,757 ns.
+
+Kết quả xác nhận sự tương đương của phép suy luận fixed-point với mô hình tham chiếu trong phạm vi kiểm thử. Chuẩn hóa và lượng tử hóa được thực hiện trên PC; FPGA thực hiện suy luận. Khả năng tổng quát hóa sang môi trường khác và thông lượng toàn hệ thống chưa được kiểm chứng.
