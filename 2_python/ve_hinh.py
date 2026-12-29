@@ -36,7 +36,10 @@ def luu(fig, ten):
                 t.set_major_formatter(phay)
     fig.savefig(HINH / f"{ten}.pdf", bbox_inches="tight", pad_inches=.03, dpi=250)
     fig.savefig(HINH / f"{ten}.png", bbox_inches="tight", pad_inches=.03, dpi=170)
-    shutil.copy(HINH / f"{ten}.pdf", BC_HINH)
+    # Năm waveform trong báo cáo là ảnh chụp Vivado XSim thực tế.
+    # Giữ riêng hình dựng từ VCD Icarus trong 3_ket_qua/hinh.
+    if ten not in {"song_golden", "song_do_tre", "song_lien_tiep", "song_reset", "song_wrapper"}:
+        shutil.copy(HINH / f"{ten}.pdf", BC_HINH)
     plt.close(fig)
 
 
