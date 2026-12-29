@@ -1,6 +1,6 @@
 # Báo cáo đề tài Perceptron WiFi
 
-- [Báo cáo PDF](Bao_cao_Perceptron_WiFi_DT070128.pdf)
+- [Báo cáo PDF](Bao_cao_TTCS2_DT070128.pdf)
 - Tệp chính: [main.tex](main.tex).
 - `cau_hinh.tex`: cấu hình trình bày và font chữ.
 - `noi_dung/`: các chương, phần đầu và phụ lục.
